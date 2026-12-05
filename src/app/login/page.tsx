@@ -129,6 +129,8 @@ function friendlyAuthError(msg: string): string {
     return "That code is wrong or has expired. Use the code from the newest email only (each “Send code” cancels the previous one), or tap Resend.";
   if (/signups? not allowed|signup.*disabled/i.test(msg))
     return "New sign-ups are turned off in Supabase (Authentication → Sign In / Providers → Allow new users to sign up).";
+  if (/504|timeout|timed out/i.test(msg))
+    return "The email server didn't respond in time. Check Supabase → Authentication → Emails → SMTP Settings (host smtp.gmail.com, port 465 or 587).";
   if (/error sending|smtp|email.*send/i.test(msg))
     return "Supabase couldn't send the email. Check the SMTP settings in Supabase (Authentication → Emails → SMTP).";
   return msg;
