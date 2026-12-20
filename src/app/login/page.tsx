@@ -62,11 +62,11 @@ function LoginForm() {
   }
 
   return (
-    <div className="w-full max-w-md rounded-3xl border border-ova-100 bg-white p-8 shadow-xl shadow-ova-900/5">
+    <div className="w-full max-w-md bg-white p-8 px-card">
       <div className="mb-6 text-center">
         <Logo tile size="md" />
-        <h1 className="mt-5 text-2xl font-bold text-ova-900">{step === "enter" ? "Welcome to Ova Cure" : "Enter the code"}</h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <h1 className="mt-6 font-display text-base leading-relaxed text-ova-900">{step === "enter" ? "Welcome!" : "Enter the code"}</h1>
+        <p className="mt-2 text-base text-slate-600">
           {step === "enter"
             ? "Sign in or create an account with a one-time code."
             : method === "phone"
@@ -90,7 +90,7 @@ function LoginForm() {
           {method === "phone" ? (
             <Field label="Mobile number" hint="Testing: use 99999 00001 – 00005 with code 123456 (no SMS is sent).">
               <div className="flex">
-                <span className="inline-flex items-center rounded-l-xl border border-r-0 border-ova-200 bg-ova-50 px-3 text-sm text-ova-800">+91</span>
+                <span className="mr-[6px] inline-flex items-center bg-ova-100 px-3 text-base font-bold text-ova-800">+91</span>
                 <Input className="rounded-l-none" inputMode="numeric" autoFocus placeholder="98765 43210" value={value} onChange={(e) => setValue(e.target.value)} />
               </div>
             </Field>
@@ -101,20 +101,20 @@ function LoginForm() {
           )}
           {error && <Alert tone="urgent">{error}</Alert>}
           <Button type="submit" loading={busy} className="w-full">Send code</Button>
-          <p className="text-center text-xs text-slate-500">By continuing you agree to our Terms and Privacy Policy. You&apos;ll confirm health-data consent next.</p>
+          <p className="text-center text-sm text-slate-500">By continuing you agree to our Terms and Privacy Policy. You&apos;ll confirm health-data consent next.</p>
         </form>
       ) : (
         <form onSubmit={verify} className="space-y-4">
           {/* Supabase cloud projects can be set to 6–10 digit codes, so don't hard-code 6. Pasting "123 456" also works. */}
           <Input inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={10} placeholder="Enter code" value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))} className="text-center text-2xl tracking-[0.4em]" />
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))} className="text-center font-display text-lg tracking-[0.3em]" />
           {error && <Alert tone="urgent">{error}</Alert>}
           <Button type="submit" loading={busy} disabled={code.length < 6} className="w-full">Verify & continue</Button>
           <button type="button" disabled={cooldown > 0 || busy} onClick={() => send()}
-            className="w-full text-sm text-ova-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline">
+            className="w-full text-sm font-bold uppercase text-ova-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline">
             {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend code"}
           </button>
-          <button type="button" onClick={() => { setStep("enter"); setCode(""); }} className="w-full text-sm text-ova-600 hover:underline">Change {method === "phone" ? "number" : "email"}</button>
+          <button type="button" onClick={() => { setStep("enter"); setCode(""); }} className="w-full text-sm font-bold uppercase text-ova-600 hover:underline">Change {method === "phone" ? "number" : "email"}</button>
         </form>
       )}
     </div>
@@ -138,7 +138,7 @@ function friendlyAuthError(msg: string): string {
 
 export default function LoginPage() {
   return (
-    <div className="grid min-h-screen place-items-center bg-gradient-to-br from-ova-50 via-cream to-blush-50 px-4 py-10">
+    <div className="grid min-h-screen place-items-center px-4 py-10">
       <Suspense><LoginForm /></Suspense>
     </div>
   );

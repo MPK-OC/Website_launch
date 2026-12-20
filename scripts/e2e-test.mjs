@@ -71,5 +71,22 @@ ok(!(await D.sb.from("plan_adjustments").insert({ enrollment_id: enr.data.id, do
 // Admin analytics + content; deletion
 ok(((await A.sb.from("profiles").select("id")).data ?? []).length >= 4, "admin lists users");
 ok(((await A.sb.from("daily_logs").select("*")).data ?? []).length === 0, "admin CANNOT read raw health logs (privacy)");
+// v2: health profile questionnaire, profile flags, early-access waitlist
+ok(!(await P.sb.from("health_profiles").upsert({ user_id: P.id, answers: { regularity: "irregular", body_signs: ["acne", "hair_growth"], goals: ["pcos"] }, quick_completed_at: new Date().toISOString() })).error, "patient saves health profile");
+ok(((await X.sb.from("health_profiles").select("*").eq("user_id", P.id)).data ?? []).length === 0, "another user CANNOT read patient's health profile");
+ok(((await D.sb.from("health_profiles").select("*").eq("user_id", P.id)).data ?? []).length === 1, "treating doctor can read patient's health profile");
+ok(((await A.sb.from("health_profiles").select("*")).data ?? []).length === 0, "admin CANNOT read individual health profiles");
+const st = await A.sb.rpc("admin_profile_stats");
+ok(!st.error && st.data.profiles >= 1 && st.data.answers.regularity?.irregular >= 1 && st.data.answers.body_signs?.acne >= 1, "admin sees anonymous profile totals");
+ok(!!(await P.sb.rpc("admin_profile_stats")).error, "patient CANNOT see profile totals");
+ok(!(await P.sb.from("health_flags").insert({ user_id: P.id, flag_type: "profile_pcos_signs", severity: "warning", message: "PCOS signs", source: "profile" })).error, "questionnaire flag saved (source 'profile')");
+const anon = createClient(URL, KEY, { auth: { persistSession: false } });
+ok(!(await anon.from("waitlist").insert({ name: "Asha", email: "asha@example.com", interests: ["pcod"], source: "landing" })).error, "visitor (not logged in) joins the early-access list");
+ok(!!(await anon.from("waitlist").insert({ name: "No contact", interests: ["pcod"] })).error, "early-access entry needs an email or phone");
+ok(!!(await anon.from("waitlist").insert({ name: "Bad", email: "x@y.co", interests: ["crypto"] })).error, "early-access interests are limited to real features");
+ok(((await anon.from("waitlist").select("*")).data ?? []).length === 0, "visitor CANNOT read the early-access list");
+ok(((await P.sb.from("waitlist").select("*")).data ?? []).length === 0, "patient CANNOT read the early-access list");
+ok(((await A.sb.from("waitlist").select("*")).data ?? []).length === 1, "admin reads the early-access list");
+
 ok(!(await X.sb.rpc("delete_my_account")).error, "user deletes own account");
 ok(!(await svc.from("profiles").select("id").eq("id", X.id).maybeSingle()).data, "deleted user's data is gone");

@@ -2,39 +2,41 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  Activity, Baby, Bell, BookOpen, CalendarCheck, CalendarDays, ClipboardList, FileText, Flower2, HeartPulse, Home,
-  LayoutDashboard, LogOut, Menu, Newspaper, Shield, Stethoscope, User, Users, X,
-} from "lucide-react";
+import { ClipboardList, HeartPulse, LayoutDashboard, Mail, Newspaper, Shield, CalendarCheck, Users } from "lucide-react";
 import { useUser } from "./UserProvider";
 import { Logo } from "./Logo";
+import { PixelIcon, type IconName } from "./pixel";
 import { cx, Spinner } from "./ui";
 import { supabase } from "@/lib/supabase";
 
-type Item = { href: string; label: string; icon: React.ComponentType<{ className?: string }> };
+type Icon = { pixel: IconName } | { lucide: React.ComponentType<{ className?: string }> };
+type Item = { href: string; label: string } & Icon;
 
 const USER_NAV: Item[] = [
-  { href: "/dashboard", label: "Home", icon: Home },
-  { href: "/tracker", label: "Period tracker", icon: CalendarDays },
-  { href: "/consult", label: "Consult a doctor", icon: Stethoscope },
-  { href: "/appointments", label: "My appointments", icon: CalendarCheck },
-  { href: "/pcod", label: "PCOD care", icon: Activity },
-  { href: "/pregnancy", label: "Pregnancy planning", icon: Baby },
-  { href: "/menopause", label: "Menopause care", icon: Flower2 },
-  { href: "/learn", label: "Learn", icon: BookOpen },
-  { href: "/records", label: "Health records", icon: FileText },
-  { href: "/profile", label: "Profile & privacy", icon: User },
+  { href: "/dashboard", label: "Home", pixel: "home" },
+  { href: "/tracker", label: "Period tracker", pixel: "calendar" },
+  { href: "/consult", label: "Consult a gynae", pixel: "consult" },
+  { href: "/appointments", label: "My appointments", pixel: "appointments" },
+  { href: "/learn", label: "Learn", pixel: "learn" },
+  { href: "/records", label: "Health records", pixel: "records" },
+  { href: "/profile", label: "Profile & privacy", pixel: "profile" },
+];
+const SOON_NAV: Item[] = [
+  { href: "/pcod", label: "PCOS / PCOD", pixel: "leaf" },
+  { href: "/pregnancy", label: "Pregnancy", pixel: "sprout" },
+  { href: "/menopause", label: "Menopause", pixel: "flower" },
 ];
 const DOCTOR_NAV: Item[] = [
-  { href: "/doctor", label: "Doctor dashboard", icon: HeartPulse },
-  { href: "/doctor/availability", label: "Availability", icon: ClipboardList },
+  { href: "/doctor", label: "Doctor dashboard", lucide: HeartPulse },
+  { href: "/doctor/availability", label: "Availability", lucide: ClipboardList },
 ];
 const ADMIN_NAV: Item[] = [
-  { href: "/admin", label: "Overview", icon: LayoutDashboard },
-  { href: "/admin/doctors", label: "Doctor verification", icon: Shield },
-  { href: "/admin/appointments", label: "Appointments", icon: CalendarCheck },
-  { href: "/admin/content", label: "Content", icon: Newspaper },
-  { href: "/admin/users", label: "Users", icon: Users },
+  { href: "/admin", label: "Overview", lucide: LayoutDashboard },
+  { href: "/admin/doctors", label: "Doctor verification", lucide: Shield },
+  { href: "/admin/appointments", label: "Appointments", lucide: CalendarCheck },
+  { href: "/admin/waitlist", label: "Early access list", lucide: Mail },
+  { href: "/admin/content", label: "Content", lucide: Newspaper },
+  { href: "/admin/users", label: "Users", lucide: Users },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -64,16 +66,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isActive = (href: string) =>
     href === "/doctor" || href === "/admin" ? path === href : path === href || path.startsWith(href + "/");
 
-  const section = (title: string | null, items: Item[]) => (
-    <div className="mb-4">
-      {title && <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-ova-400">{title}</p>}
-      {items.map(({ href, label, icon: Icon }) => (
-        <Link key={href} href={href}
-          className={cx("flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
-            isActive(href) ? "bg-ova-600 text-white" : "text-ova-900/80 hover:bg-ova-50")}>
-          <Icon className="size-4" /> {label}
-        </Link>
-      ))}
+  const section = (title: string | null, items: Item[], soon = false) => (
+    <div className="mb-5">
+      {title && <p className="mb-2 px-3 text-xs font-bold uppercase tracking-[0.15em] text-ova-400">{title}</p>}
+      {items.map((it) => {
+        const active = isActive(it.href);
+        return (
+          <Link key={it.href} href={it.href}
+            className={cx("mb-0.5 flex items-center gap-3 px-3 py-2 text-base font-semibold",
+              active ? "bg-ova-900 text-white" : soon ? "text-ova-900/55 hover:bg-ova-50" : "text-ova-900 hover:bg-ova-100")}>
+            {"pixel" in it ? <PixelIcon name={it.pixel} /> : <it.lucide className="size-5" />}
+            <span className="flex-1">{it.label}</span>
+            {soon && <PixelIcon name="lock" className="size-3 opacity-60" />}
+          </Link>
+        );
+      })}
     </div>
   );
 
@@ -83,17 +90,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {profile.role === "admin" && section("Admin", ADMIN_NAV)}
         {profile.role === "doctor" && section("Doctor portal", DOCTOR_NAV)}
         {section(profile.role === "user" ? null : "My health", USER_NAV)}
+        {section("Coming soon", SOON_NAV, true)}
         {profile.role === "user" && (
-          <Link href="/doctor" className="mx-3 mb-4 block rounded-xl border border-dashed border-ova-200 p-3 text-xs text-ova-700 hover:bg-ova-50">
-            <Stethoscope className="mb-1 size-4" /> Are you a gynaecologist? <span className="font-semibold">Join Ova Cure</span>
+          <Link href="/doctor" className="mx-1 mb-4 block bg-ova-50 p-3 text-sm text-ova-800 hover:bg-ova-100">
+            Are you a gynaecologist? <span className="font-bold">Join Ova Cure</span>
           </Link>
         )}
       </div>
-      <div className="border-t border-ova-100 pt-3">
-        <p className="truncate px-3 text-sm font-semibold text-ova-900">{profile.full_name || "Welcome"}</p>
-        <p className="truncate px-3 text-xs text-slate-500">{profile.phone ? `+${profile.phone}` : profile.email}</p>
-        <button onClick={signOut} className="mt-2 flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-600 hover:bg-ova-50">
-          <LogOut className="size-4" /> Sign out
+      <div className="border-t-[3px] border-ova-100 pt-3">
+        <p className="truncate px-3 text-base font-bold text-ova-900">{profile.full_name || "Welcome"}</p>
+        <p className="truncate px-3 text-sm text-slate-500">{profile.phone ? `+${profile.phone}` : profile.email}</p>
+        <button onClick={signOut} className="mt-2 flex w-full items-center gap-3 px-3 py-2 text-base font-semibold text-slate-600 hover:bg-ova-50">
+          <PixelIcon name="logout" /> Sign out
         </button>
       </div>
     </nav>
@@ -101,18 +109,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-ova-100 bg-white p-4 lg:flex">
+      <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r-[3px] border-ova-900 bg-white p-4 lg:flex">
         <div className="mb-6 px-2"><Logo href="/dashboard" /></div>
         {nav}
       </aside>
 
       {open && (
         <div className="no-print fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-ova-900/30" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col bg-white p-4">
+          <div className="absolute inset-0 bg-ova-900/40" onClick={() => setOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col border-r-[3px] border-ova-900 bg-white p-4">
             <div className="mb-6 flex items-center justify-between px-2">
               <Logo href="/dashboard" />
-              <button onClick={() => setOpen(false)} aria-label="Close menu"><X className="size-5" /></button>
+              <button onClick={() => setOpen(false)} aria-label="Close menu" className="p-1 text-ova-900"><PixelIcon name="close" /></button>
             </div>
             {nav}
           </aside>
@@ -120,17 +128,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-ova-100 bg-white/85 px-4 py-3 backdrop-blur lg:px-8">
+        <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b-[3px] border-ova-900 bg-cream/95 px-4 py-3 backdrop-blur-sm lg:px-8">
           <div className="flex items-center gap-3">
-            <button className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="size-5" /></button>
+            <button className="p-1 text-ova-900 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><PixelIcon name="menu" /></button>
             <span className="lg:hidden"><Logo size="sm" href="/dashboard" /></span>
           </div>
-          <Link href="/notifications" className="relative rounded-full p-2 text-ova-700 hover:bg-ova-50" aria-label="Notifications">
-            <Bell className="size-5" />
-            {unread > 0 && <span className="absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-blush-500 text-[10px] font-bold text-white">{unread}</span>}
+          <Link href="/notifications" className="relative p-2 text-ova-800 hover:bg-ova-100" aria-label="Notifications">
+            <PixelIcon name="bell" />
+            {unread > 0 && <span className="absolute right-0 top-0 grid size-5 place-items-center bg-blush-500 text-xs font-bold text-white">{unread}</span>}
           </Link>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 lg:px-8 lg:py-9">{children}</main>
       </div>
     </div>
   );

@@ -1,6 +1,11 @@
 @import "tailwindcss";
 
-/* Ova Cure brand tokens — purple from the original logo, softened with blush + plum */
+/* =====================================================================
+   Ova Cure — 8-bit design system
+   Brand purples + blush from the logo, drawn with square pixels:
+   no rounded corners, hard pixel borders with notched corners, hard drop
+   shadows, pixel fonts and stepped (frame-by-frame) animation.
+   ===================================================================== */
 @theme {
   --color-ova-50: #f8f3fe;
   --color-ova-100: #efe5fc;
@@ -17,10 +22,34 @@
   --color-blush-300: #f9a8c6;
   --color-blush-400: #f47fa9;
   --color-blush-500: #e85d90;
+  --color-blush-700: #b83268;
+  --color-mint-100: #d6f5ea;
+  --color-mint-500: #2fa58a;
+  --color-sun-300: #f6d28f;
+  --color-sun-500: #f0a04b;
   --color-cream: #fcfaff;
-  --color-ink: #24182f;
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-brand: var(--font-brand-script), cursive;
+  --color-ink: #2f1a4b;
+
+  /* Pixelify Sans for reading, Press Start 2P for headings / the logo */
+  --font-sans: var(--font-pixel), "Courier New", ui-monospace, monospace;
+  --font-display: var(--font-press), var(--font-pixel), ui-monospace, monospace;
+  --font-brand: var(--font-press), ui-monospace, monospace;
+
+  /* Square everything (existing rounded-* classes become 0) */
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
+}
+
+:root {
+  --px-ink: var(--color-ova-900); /* pixel border colour */
+  --px-drop: var(--color-ova-300); /* hard drop-shadow colour */
+  --px-grid: rgb(155 102 216 / 0.07);
 }
 
 html {
@@ -28,13 +57,298 @@ html {
 }
 
 body {
-  background: var(--color-cream);
+  background-color: var(--color-cream);
+  /* faint graph-paper grid, like an old level editor */
+  background-image:
+    linear-gradient(var(--px-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--px-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
 
+::selection {
+  background: var(--color-blush-300);
+  color: var(--color-ova-900);
+}
+
+:focus-visible {
+  outline: 3px dashed var(--color-blush-500);
+  outline-offset: 5px;
+}
+
 .font-brand {
   font-family: var(--font-brand);
+}
+
+/* ---------- Pixel frames ----------
+   The border is drawn OUTSIDE the box with four offset shadows, which leaves the
+   corner pixels empty: the classic notched 8-bit corner. Keep ~6px of space around. */
+@utility px-frame {
+  box-shadow:
+    0 -3px 0 0 var(--px-ink),
+    0 3px 0 0 var(--px-ink),
+    -3px 0 0 0 var(--px-ink),
+    3px 0 0 0 var(--px-ink);
+}
+
+@utility px-card {
+  box-shadow:
+    0 -3px 0 0 var(--px-ink),
+    0 3px 0 0 var(--px-ink),
+    -3px 0 0 0 var(--px-ink),
+    3px 0 0 0 var(--px-ink),
+    3px 6px 0 0 var(--px-drop),
+    6px 3px 0 0 var(--px-drop);
+}
+
+/* Buttons: same frame + a dark drop; pressing pushes the button into its shadow */
+@utility px-btn {
+  box-shadow:
+    0 -3px 0 0 var(--px-ink),
+    0 3px 0 0 var(--px-ink),
+    -3px 0 0 0 var(--px-ink),
+    3px 0 0 0 var(--px-ink),
+    3px 6px 0 0 var(--px-drop),
+    6px 3px 0 0 var(--px-drop);
+  transition: translate 60ms steps(1), box-shadow 60ms steps(1);
+  &:active:not(:disabled) {
+    translate: 3px 3px;
+    box-shadow:
+      0 -3px 0 0 var(--px-ink),
+      0 3px 0 0 var(--px-ink),
+      -3px 0 0 0 var(--px-ink),
+      3px 0 0 0 var(--px-ink);
+  }
+}
+
+/* 2-colour checkerboard dither (section edges, progress, placeholders) */
+@utility bg-dither {
+  background-image: repeating-conic-gradient(var(--dither-a, var(--color-ova-200)) 0 25%, var(--dither-b, transparent) 0 50%);
+  background-size: 6px 6px;
+}
+
+/* ---------- Form controls in pixel style ---------- */
+input[type="checkbox"],
+input[type="radio"] {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin: 3px;
+  flex-shrink: 0;
+  background-color: white;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 12px 10px;
+  box-shadow:
+    0 -2px 0 0 var(--color-ova-900),
+    0 2px 0 0 var(--color-ova-900),
+    -2px 0 0 0 var(--color-ova-900),
+    2px 0 0 0 var(--color-ova-900);
+  cursor: pointer;
+}
+input[type="checkbox"]:checked,
+input[type="radio"]:checked {
+  background-color: var(--color-ova-600);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 5' shape-rendering='crispEdges'><path fill='white' d='M6 0h1v1H6zM5 1h1v1H5zM0 2h1v1H0zM4 2h1v1H4zM1 3h1v1H1zM3 3h1v1H3zM2 4h1v1H2z'/></svg>");
+}
+
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 3' shape-rendering='crispEdges'><path fill='%232f1a4b' d='M0 0h5v1H0zM1 1h3v1H1zM2 2h1v1H2z'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 12px 8px;
+  padding-right: 2.25rem;
+}
+
+/* Remaining smooth line icons get square caps so they sit better next to pixel art */
+svg.lucide {
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+/* ---------- Stepped animations (frame-by-frame, like old consoles) ---------- */
+@keyframes px-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes px-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes px-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.anim-bob {
+  animation: px-bob 1.4s steps(2, jump-none) infinite;
+}
+.anim-bob-slow {
+  animation: px-bob 2.2s steps(2, jump-none) infinite;
+}
+.anim-blink {
+  animation: px-blink 1s steps(1) infinite;
+}
+.anim-pop {
+  animation: px-pop 220ms steps(3, jump-end);
+}
+
+/* ---------- Gen-Z pixel effects: marquee, stickers, glitch, confetti, toasts ---------- */
+@keyframes px-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.marquee {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.marquee > * {
+  display: inline-flex;
+  min-width: 200%;
+  animation: px-marquee 24s steps(120) infinite;
+}
+@keyframes px-glitch {
+  0%,
+  100% {
+    text-shadow: none;
+    transform: none;
+  }
+  20% {
+    text-shadow: 3px 0 0 var(--color-blush-500), -3px 0 0 var(--color-mint-500);
+    transform: translateX(-2px);
+  }
+  40% {
+    text-shadow: -3px 0 0 var(--color-blush-500), 3px 0 0 var(--color-mint-500);
+    transform: translateX(2px);
+  }
+  60% {
+    text-shadow: 2px 2px 0 var(--color-sun-500), -2px -2px 0 var(--color-ova-400);
+  }
+}
+.anim-glitch {
+  animation: px-glitch 420ms steps(1) 1;
+}
+.hover-glitch:hover {
+  animation: px-glitch 420ms steps(1) 1;
+}
+@keyframes px-wiggle {
+  0%,
+  100% {
+    rotate: var(--tilt, -4deg);
+  }
+  50% {
+    rotate: calc(var(--tilt, -4deg) * -1);
+  }
+}
+/* Tilted badge that looks stuck on, like a laptop sticker */
+.sticker {
+  display: inline-block;
+  rotate: var(--tilt, -4deg);
+}
+.sticker:hover,
+.sticker.anim-wiggle {
+  animation: px-wiggle 500ms steps(2, jump-none) infinite;
+}
+@keyframes px-rise {
+  0% {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.anim-rise {
+  animation: px-rise 260ms steps(4, jump-end) both;
+}
+@keyframes px-toast {
+  0% {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  12%,
+  80% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+}
+.anim-toast {
+  animation: px-toast 2.4s steps(12, jump-end) both;
+}
+@keyframes px-confetti {
+  0% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  35% {
+    transform: translate(calc(var(--dx) * 0.8), calc(var(--dy) * -1));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), 220px);
+    opacity: 0;
+  }
+}
+.confetti-bit {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  animation: px-confetti 1.5s steps(14, jump-end) var(--delay, 0ms) both;
+}
+/* CRT lines over a screen mock-up */
+.scanlines {
+  position: relative;
+}
+.scanlines::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, transparent 0 3px, rgb(47 26 75 / 0.06) 3px 4px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee > *,
+  .anim-glitch,
+  .hover-glitch:hover,
+  .sticker:hover,
+  .sticker.anim-wiggle,
+  .anim-rise,
+  .confetti-bit {
+    animation: none;
+  }
+  .confetti-bit {
+    display: none;
+  }
+  .anim-bob,
+  .anim-bob-slow,
+  .anim-blink,
+  .anim-pop {
+    animation: none;
+  }
+  .px-btn,
+  [class*="px-btn"] {
+    transition: none;
+  }
 }
 
 /* Simple prose for articles */
@@ -49,7 +363,7 @@ body {
   line-height: 1.7;
 }
 .prose-ova ul {
-  list-style: disc;
+  list-style: square;
   padding-left: 1.25rem;
   margin: 0.6rem 0;
 }

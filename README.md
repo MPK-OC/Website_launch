@@ -1,8 +1,10 @@
 # Ova Cure — Web MVP
 
-Women's health platform: period tracker, online gynaecologist consultations, PCOD care plans,
+Women's health platform. **Live now:** period tracker and online gynaecologist consultations.
+**Coming soon** (an early-access form is live; the full features are built but hidden): PCOS/PCOD care,
 pregnancy planning and menopause care. Patient app, doctor portal and admin portal are all in this one
-Next.js app (role-based).
+Next.js app (role-based). The look is retro 8-bit: fonts are Pixelify Sans and Press Start 2P, and the
+sprites are hand-coded in `src/components/pixel.tsx`.
 
 **Stack:** Next.js 16 (App Router) · Tailwind CSS 4 · Supabase (Postgres + Auth + RLS) · Jitsi (free video)
 **Cost to run locally:** ₹0. No domain, SMS or payment provider needed.
@@ -48,7 +50,9 @@ update profiles set role = 'admin' where phone = '919999900009';
 ```
 
 ### Try the complete loop
-1. **Patient** (`9999900001`): onboarding → log a day → Tracker → Consult → book a doctor.
+1. **Patient** (`9999900001`): onboarding (what brings you here → tap your last 3 to 6 periods → 7 quick
+   questions → cycle card) →
+   log a day → Tracker → Consult → book a doctor. The deeper health profile is at Profile → Health profile.
 2. **Doctor** (`9999900002`): on onboarding click *"I'm a gynaecologist"* → submit application.
 3. **Admin** (`9999900009`): Admin → Doctor verification → Approve.
 4. **Doctor**: set Availability → patient books → doctor opens booking, writes notes + e-prescription → *Complete*.
@@ -57,8 +61,9 @@ update profiles set role = 'admin' where phone = '919999900009';
 The 3 seeded doctors are flagged *Demo* (no login attached) so the directory isn't empty.
 
 ### Automated check
-`npm run test:e2e` runs 30 checks covering the patient, doctor and admin flows and the security rules
-(RLS). Afterwards, run `npm run db:reset` to clean up.
+`npm run test:e2e` runs 43 checks covering the patient, doctor and admin flows and the security rules
+(RLS), including health-profile privacy and the early-access list. It needs a fresh database: run
+`npm run db:reset` before running it again, and again afterwards to clean up.
 
 ---
 
@@ -80,18 +85,25 @@ The short version:
 
 ```
 src/app/page.tsx                 Landing page (public)
-src/app/login, onboarding        OTP auth + 4-step onboarding with DPDP consent
-src/app/(app)/dashboard          Home: cycle ring, today's log, flags, upcoming consult
+src/app/login, onboarding        OTP auth + 6-step onboarding: about you, why she is here (tracking or a
+                                 problem like acne), DPDP consent, tap 3 to 6 periods,
+                                 8 quick questions, cycle card (FIGO comparison)
+src/app/(app)/dashboard          Home: cycle ring, today's log, flags, health-profile prompt
 src/app/(app)/tracker            Calendar, predictions, hormone phase, log, insights, PDF report
+src/app/(app)/tracker/periods    Add / edit / delete past periods
 src/app/(app)/consult            Doctor directory + booking (slots, pre-consult form, consent)
 src/app/(app)/appointments       Patient consult room: video link, chat, summary, Rx, rating
-src/app/(app)/pcod               Screening quiz, plans, daily diet+workout, check-ins, progress
-src/app/(app)/pregnancy          TTC mode: 14-day fertility view, checklist, journey
-src/app/(app)/menopause          Symptom scoring, trends, red-flag alerts, lifestyle
+src/app/(app)/pcod, pregnancy,   "Coming soon" pages with early-access form (src/components/ComingSoon.tsx)
+  menopause                      The finished features live in src/features/* until launch
 src/app/(app)/learn, records     Articles; prescriptions/reports vault
 src/app/(app)/profile            Settings, consent log, data export, one-tap delete
+src/app/(app)/profile/health     Full health profile (6 short sections)
 src/app/(app)/doctor/*           Doctor portal: apply, dashboard, consult workspace, availability
-src/app/(app)/admin/*            Admin: metrics, doctor verification, appointments, CMS, users
+src/app/(app)/admin/*            Admin: metrics + anonymous profile totals, doctor verification,
+                                 appointments, CMS, users, early-access list (CSV)
+src/components/pixel.tsx         8-bit sprites, icons, cycle ring
+src/components/PeriodPicker.tsx  Tap-to-fill period calendar (sign-up + past periods)
+src/lib/questionnaire.ts         Sign-up + profile questions and flag rules (sources in file header)
 src/lib/cycle.ts                 Prediction engine (rule-based; swap for ML later)
 src/lib/constants.ts             Symptoms, PCOD quiz, diet & fitness templates, checklists
 src/proxy.ts                     Session refresh + route protection

@@ -1,20 +1,21 @@
 import type { Metadata } from "next";
-import { Lobster_Two, Plus_Jakarta_Sans } from "next/font/google";
+import { Pixelify_Sans, Press_Start_2P } from "next/font/google";
 import "./globals.css";
 import { UserProvider } from "@/components/UserProvider";
 
-const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"] });
-const brand = Lobster_Two({ variable: "--font-brand-script", subsets: ["latin"], weight: ["700"], style: ["italic"] });
+// 8-bit type: Pixelify Sans is readable at body sizes, Press Start 2P is for headings and the logo.
+const pixel = Pixelify_Sans({ variable: "--font-pixel", subsets: ["latin"] });
+const press = Press_Start_2P({ variable: "--font-press", subsets: ["latin"], weight: "400" });
 
 export const metadata: Metadata = {
-  title: "Ova Cure — Understand your body. Get expert care.",
+  title: "Ova Cure: period tracker & online gynaecologist",
   description:
-    "Period tracking, PCOD care plans, pregnancy planning, menopause care and online gynaecologist consultations — at every stage of life.",
+    "Add your last 3 periods in under a minute, get predictions and early warnings, and talk to a verified gynaecologist online.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${jakarta.variable} ${brand.variable} h-full antialiased`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${pixel.variable} ${press.variable} h-full`}>
       <body className="min-h-full flex flex-col">
         <UserProvider>{children}</UserProvider>
       </body>

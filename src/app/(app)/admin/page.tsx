@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { AdminGuard } from "@/components/AdminGuard";
+import { PROFILE_SECTIONS, QUEST_QUESTIONS, QUICK_QUESTIONS } from "@/lib/questionnaire";
 import { Card, PageHeader, Spinner, Stat } from "@/components/ui";
 
 interface Metrics {
@@ -71,7 +72,53 @@ function Overview() {
           {!Object.keys(m.events).length && <p className="text-sm text-slate-500">No events yet.</p>}
         </div>
       </Card>
+      <ProfileStats />
     </div>
+  );
+}
+
+interface PStats { profiles: number; full_profiles: number; answers: Record<string, Record<string, number>> }
+const ALL_QUESTIONS = [...QUEST_QUESTIONS, ...QUICK_QUESTIONS, ...PROFILE_SECTIONS.flatMap((s) => s.questions)].filter((q) => q.options);
+
+/** Anonymous totals from the health questionnaire (via admin_profile_stats(); no individual answers). */
+function ProfileStats() {
+  const [ps, setPs] = useState<PStats | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    supabase().rpc("admin_profile_stats").then(({ data, error }) => {
+      if (error) setError(error.message);
+      else setPs(data as PStats);
+    });
+  }, []);
+  if (error) return <Card><p className="text-sm text-slate-500">Profile stats unavailable: {error}</p></Card>;
+  if (!ps) return null;
+  return (
+    <Card className="space-y-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-semibold text-ova-900">Health profiles (anonymous totals)</p>
+        <p className="text-sm text-slate-500">{ps.profiles} quick · {ps.full_profiles} full</p>
+      </div>
+      <div className="grid gap-6 md:grid-cols-2">
+        {ALL_QUESTIONS.filter((q) => ps.answers[q.key]).map((q) => {
+          const counts = ps.answers[q.key];
+          const max = Math.max(...Object.values(counts));
+          return (
+            <div key={q.key}>
+              <p className="mb-2 text-sm font-bold text-ova-900">{q.q}</p>
+              <div className="space-y-1">
+                {q.options!.filter(([v]) => counts[v]).sort((a, b) => counts[b[0]] - counts[a[0]]).map(([v, label]) => (
+                  <div key={v} className="flex items-center gap-2 text-sm">
+                    <span className="w-44 shrink-0 truncate" title={label}>{label}</span>
+                    <span className="h-3 bg-ova-500" style={{ width: `${(counts[v] / max) * 100}%`, maxWidth: "45%" }} />
+                    <b>{counts[v]}</b>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
   );
 }
 

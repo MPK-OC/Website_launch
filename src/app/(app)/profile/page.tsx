@@ -3,12 +3,12 @@ import { useEffect, useState } from "react";
 import { Download, ShieldCheck, Trash2 } from "lucide-react";
 import { supabase, track } from "@/lib/supabase";
 import { fmtDateTime, todayISO } from "@/lib/dates";
-import { CONTRACEPTION, HEALTH_GOALS } from "@/lib/constants";
+import { CONTRACEPTION } from "@/lib/constants";
 import { useUser } from "@/components/UserProvider";
-import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select, Spinner } from "@/components/ui";
+import { Alert, Badge, Button, Card, Field, Input, LinkButton, PageHeader, Select, Spinner } from "@/components/ui";
 
 const TABLES = ["profiles", "cycle_profiles", "periods", "daily_logs", "menopause_logs", "health_flags", "appointments", "prescriptions", "health_records",
-  "assessments", "plan_enrollments", "plan_checkins", "progress_entries", "ttc_journeys", "ttc_checklist", "consents"] as const;
+  "assessments", "plan_enrollments", "plan_checkins", "progress_entries", "ttc_journeys", "ttc_checklist", "consents", "health_profiles"] as const;
 
 export default function Profile() {
   const { user, profile, refreshProfile, signOut } = useUser();
@@ -74,10 +74,14 @@ export default function Profile() {
           <Field label="Date of birth"><Input type="date" value={f.date_of_birth} onChange={(e) => setF({ ...f, date_of_birth: e.target.value })} /></Field>
           <Field label="City"><Input value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
           <Field label="Language"><Select value={f.language} onChange={(e) => setF({ ...f, language: e.target.value })}><option value="en">English</option><option value="hi">हिन्दी (coming soon)</option></Select></Field>
-          <Field label="Current goal">
-            <Select value={f.goal_mode} onChange={(e) => setF({ ...f, goal_mode: e.target.value })}>{HEALTH_GOALS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
-          </Field>
         </div>
+      </Card>
+      <Card className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div className="flex-1">
+          <p className="font-semibold text-ova-900">Health profile</p>
+          <p className="text-sm text-slate-600">Your answers about periods, lifestyle and family history. Update them any time.</p>
+        </div>
+        <LinkButton href="/profile/health" variant="secondary">Open</LinkButton>
       </Card>
       <Card className="space-y-4">
         <p className="font-semibold text-ova-900">Cycle settings</p>

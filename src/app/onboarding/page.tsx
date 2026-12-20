@@ -1,15 +1,29 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, Stethoscope } from "lucide-react";
 import { supabase, track } from "@/lib/supabase";
-import { addDays, todayISO } from "@/lib/dates";
-import { CONTRACEPTION, HEALTH_GOALS } from "@/lib/constants";
+import { diffDays, fmtDate, todayISO } from "@/lib/dates";
+import { computeStats, nextPeriodLabel } from "@/lib/cycle";
+import {
+  contraceptionFromAnswer, cycleLengthFromAnswer, figoCheck, goalsFromQuest, isAnswered, profileFlags, QUEST_QUESTIONS, QUESTIONNAIRE_VERSION, QUICK_QUESTIONS, toggleMulti,
+  type Answer, type Answers,
+} from "@/lib/questionnaire";
 import { useUser } from "@/components/UserProvider";
 import { Logo } from "@/components/Logo";
+import { GuidedPeriods, periodEnd, type PeriodDraft } from "@/components/PeriodPicker";
+import { QuickQuiz } from "@/components/Questionnaire";
+import { Art, Glyph, PixelIcon, PixelProgress, PixelRing, type IconName } from "@/components/pixel";
+import { Confetti, Sticker } from "@/components/fx";
 import { Alert, Button, Card, cx, Field, Input, Select, Spinner } from "@/components/ui";
 
-type Goal = "track" | "pcod" | "ttc" | "menopause";
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const STEPS = ["Say hi", "Your quest", "Privacy", "Your periods", "Quick Qs", "Your cycle card"];
+const [P_PERIODS, P_QUIZ, P_CARD] = [3, 4, 5];
+const CONCERN_ICON: Record<string, IconName> = {
+  acne: "flower", irregular: "calendar", pain: "alert", heavy: "drop", hair: "leaf", weight: "sprout", mood: "bell", ttc: "home", other: "consult",
+};
+const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
+const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
 export default function Onboarding() {
   const { user, profile, loading, refreshProfile } = useUser();
@@ -17,162 +31,333 @@ export default function Onboarding() {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [f, setF] = useState({
-    full_name: "", date_of_birth: "", city: "", language: "en",
-    goal: "track" as Goal, last_period_start: "", unsure_date: false, avg_cycle_length: 28, avg_period_length: 5,
-    contraception: "none", consent_terms: false, consent_health: false, consent_marketing: false,
-  });
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
+  const [saved, setSaved] = useState(false);
+  const [about, setAbout] = useState({ full_name: "", city: "", d: "", m: "", y: "" });
+  const [consent, setConsent] = useState({ terms: false, health: false, marketing: false });
+  const [periods, setPeriods] = useState<PeriodDraft[]>([]);
+  const [answers, setAnswers] = useState<Answers>({});
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
-    if (profile?.onboarded_at) router.replace("/dashboard");
-  }, [loading, user, profile, router]);
+    if (profile?.onboarded_at && !saved) router.replace("/dashboard");
+  }, [loading, user, profile, router, saved]);
+
+  // Derived cycle numbers from the calendar (oldest → newest)
+  const derived = useMemo(() => {
+    const sorted = [...periods].sort((a, b) => a.start.localeCompare(b.start));
+    const cycleLens = sorted.slice(1).map((p, i) => diffDays(sorted[i].start, p.start)).filter((l) => l >= 15 && l <= 90);
+    const periodLens = periods.map((p) => p.len);
+    return { sorted, cycleLens, periodLens };
+  }, [periods]);
+  const questions = useMemo(
+    () => QUICK_QUESTIONS.filter((q) => q.key !== "cycle_length" || derived.cycleLens.length < 2),
+    [derived.cycleLens.length],
+  );
 
   if (loading || !user) return <Spinner />;
+  const today = todayISO();
+  const thisYear = Number(today.slice(0, 4));
+  const dob = about.d && about.m && about.y ? `${about.y}-${about.m.padStart(2, "0")}-${about.d.padStart(2, "0")}` : "";
+
+  const avgCycle = clamp(Math.round(derived.cycleLens.length ? mean(derived.cycleLens) : cycleLengthFromAnswer(answers.cycle_length) ?? 28), 15, 90);
+  const avgPeriod = clamp(Math.round(derived.periodLens.length ? mean(derived.periodLens) : 5), 1, 15);
+  const periodRows = derived.sorted.map((p) => ({ start_date: p.start, end_date: periodEnd(p) >= today ? null : periodEnd(p) }));
+  const lastStart = derived.sorted.length ? derived.sorted[derived.sorted.length - 1].start : null;
 
   async function finish() {
     setError(null);
-    if (!f.consent_terms || !f.consent_health) return setError("Please accept the terms and health-data consent to continue.");
     setBusy(true);
     const sb = supabase();
     const uid = user!.id;
-    const lastStart = f.unsure_date ? null : f.last_period_start || null;
+    const cleanAnswers = Object.fromEntries(Object.entries(answers).filter(([, v]) => isAnswered(v)));
+    const goals = goalsFromQuest(answers);
+
     const r1 = await sb.from("profiles").update({
-      full_name: f.full_name.trim(), date_of_birth: f.date_of_birth || null, city: f.city || null,
-      language: f.language, goal_mode: f.goal, onboarded_at: new Date().toISOString(),
+      full_name: about.full_name.trim(), date_of_birth: dob || null, city: about.city.trim() || null,
+      goal_mode: "track", onboarded_at: new Date().toISOString(),
     }).eq("id", uid);
     if (r1.error) { setBusy(false); return setError(r1.error.message); }
-    await sb.from("cycle_profiles").upsert({
-      user_id: uid, avg_cycle_length: f.avg_cycle_length, avg_period_length: f.avg_period_length,
-      last_period_start: lastStart, contraception: f.contraception, health_goals: [f.goal],
-    });
-    if (lastStart && f.goal !== "menopause") {
-      await sb.from("periods").upsert({ user_id: uid, start_date: lastStart, end_date: addDays(lastStart, f.avg_period_length - 1) }, { onConflict: "user_id,start_date" });
-    }
+
     await sb.from("consents").insert([
       { user_id: uid, consent_type: "terms", granted: true },
       { user_id: uid, consent_type: "privacy", granted: true },
       { user_id: uid, consent_type: "health_data", granted: true },
-      { user_id: uid, consent_type: "marketing", granted: f.consent_marketing },
+      { user_id: uid, consent_type: "marketing", granted: consent.marketing },
     ]);
-    if (f.goal === "ttc") await sb.from("ttc_journeys").insert({ user_id: uid });
-    await sb.from("notifications").insert({
-      user_id: uid, kind: "welcome", title: "Welcome to Ova Cure 💜", body: "Log how you feel today to start building your insights.", link: "/tracker/log",
+    if (periodRows.length) {
+      const r = await sb.from("periods").upsert(periodRows.map((p) => ({ user_id: uid, ...p })), { onConflict: "user_id,start_date" });
+      if (r.error) console.warn("periods", r.error.message);
+    }
+    await sb.from("cycle_profiles").upsert({
+      user_id: uid, avg_cycle_length: avgCycle, avg_period_length: avgPeriod, last_period_start: lastStart,
+      contraception: contraceptionFromAnswer(answers.contraception), health_goals: goals,
     });
-    track("onboarding_completed", { goal: f.goal });
-    await refreshProfile();
-    router.replace(f.goal === "pcod" ? "/pcod" : f.goal === "menopause" ? "/menopause" : f.goal === "ttc" ? "/pregnancy" : "/dashboard");
+    // Needs migration 20261208000000 (health_profiles + 'profile' flags). Sign-up still works without it.
+    const hp = await sb.from("health_profiles").upsert({ user_id: uid, version: QUESTIONNAIRE_VERSION, answers: cleanAnswers, quick_completed_at: new Date().toISOString() });
+    if (hp.error) console.warn("health_profiles", hp.error.message);
+    const flags = profileFlags(answers);
+    if (flags.length) {
+      const fl = await sb.from("health_flags").insert(flags.map((f) => ({ ...f, user_id: uid, source: "profile" })));
+      if (fl.error) console.warn("health_flags", fl.error.message);
+    }
+    await sb.from("notifications").insert({
+      user_id: uid, kind: "welcome", title: "Welcome to Ova Cure 💜", body: "Log how you feel today. Every log makes your predictions sharper.", link: "/tracker/log",
+    });
+    track("onboarding_completed", { periods: periodRows.length, answered: Object.keys(cleanAnswers).length, goals });
+    setSaved(true);
+    setBusy(false);
+    setStep(P_CARD);
   }
 
-  const steps = ["About you", "Your goal", "Your cycle", "Consent"];
-  const canNext = [f.full_name.trim().length > 1, true, f.goal === "menopause" || f.unsure_date || !!f.last_period_start, true][step];
+  async function go(href: string) {
+    setBusy(true);
+    await refreshProfile();
+    router.replace(href);
+  }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-ova-50 via-cream to-blush-50 px-4 py-10">
+    <div className="min-h-screen px-4 py-8 sm:py-12">
       <div className="mx-auto max-w-xl">
-        <div className="mb-8 flex items-center justify-between">
+        <div className="mb-6 flex items-center justify-between gap-4">
           <Logo href={null} />
-          <span className="text-sm text-slate-500">Step {step + 1} of {steps.length}</span>
+          <span className="bg-ova-900 px-2 py-1 font-display text-[10px] uppercase text-white">Lvl {step + 1}/{STEPS.length}</span>
         </div>
-        <div className="mb-6 flex gap-2">
-          {steps.map((s, i) => <div key={s} className={cx("h-1.5 flex-1 rounded-full", i <= step ? "bg-ova-600" : "bg-ova-100")} />)}
-        </div>
+        <PixelProgress value={step + 1} total={STEPS.length} className="mb-2" />
+        <p className="mb-6 text-sm font-bold uppercase tracking-wide text-ova-700">{STEPS[step]}</p>
 
-        <Card className="p-7">
+        <Card className="relative p-6 sm:p-8">
+          {step === P_CARD && <Confetti />}
           {step === 0 && (
-            <div className="space-y-4">
-              <h1 className="text-2xl font-bold text-ova-900">Let&apos;s get to know you</h1>
-              <Field label="Your name"><Input value={f.full_name} onChange={(e) => set("full_name", e.target.value)} placeholder="Priya" autoFocus /></Field>
-              <Field label="Date of birth" hint="Helps us personalise insights (we only show your age to doctors).">
-                <Input type="date" max={todayISO()} value={f.date_of_birth} onChange={(e) => set("date_of_birth", e.target.value)} />
-              </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="City (optional)"><Input value={f.city} onChange={(e) => set("city", e.target.value)} placeholder="Delhi" /></Field>
-                <Field label="Language">
-                  <Select value={f.language} onChange={(e) => set("language", e.target.value)}>
-                    <option value="en">English</option><option value="hi">हिन्दी (coming soon)</option>
-                  </Select>
-                </Field>
+            <div className="space-y-5">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h1 className="font-display text-base leading-relaxed text-ova-900 sm:text-lg">Hey! Let&apos;s set you up</h1>
+                  <p className="mt-2 text-base text-slate-600">3 minutes, zero judgement. Your answers stay private.</p>
+                </div>
+                <Art name="heart" scale={4} className="anim-bob" />
               </div>
-              <button onClick={() => router.push("/doctor")} className="flex w-full items-center gap-3 rounded-xl border border-dashed border-ova-200 p-3 text-left text-sm text-ova-700 hover:bg-ova-50">
-                <Stethoscope className="size-5" /><span>I&apos;m a gynaecologist — <b>apply to join as a doctor</b></span>
+              <Field label="Your name">
+                <Input value={about.full_name} onChange={(e) => setAbout({ ...about, full_name: e.target.value })} placeholder="Priya" autoFocus autoComplete="given-name" />
+              </Field>
+              <Field label="Date of birth" hint="Cycles change with age, so this keeps insights right. Doctors only see your age.">
+                <div className="grid grid-cols-[1fr_1.6fr_1.2fr] gap-3">
+                  <Select aria-label="Day" value={about.d} onChange={(e) => setAbout({ ...about, d: e.target.value })}>
+                    <option value="">Day</option>
+                    {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+                  </Select>
+                  <Select aria-label="Month" value={about.m} onChange={(e) => setAbout({ ...about, m: e.target.value })}>
+                    <option value="">Month</option>
+                    {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                  </Select>
+                  <Select aria-label="Year" value={about.y} onChange={(e) => setAbout({ ...about, y: e.target.value })}>
+                    <option value="">Year</option>
+                    {Array.from({ length: 60 }, (_, i) => thisYear - 10 - i).map((y) => <option key={y} value={y}>{y}</option>)}
+                  </Select>
+                </div>
+              </Field>
+              <Field label="City (optional)">
+                <Input value={about.city} onChange={(e) => setAbout({ ...about, city: e.target.value })} placeholder="Delhi" autoComplete="address-level2" />
+              </Field>
+              <button onClick={() => router.push("/doctor")}
+                className="flex w-full items-center gap-3 bg-ova-50 p-3 text-left text-base text-ova-800 hover:bg-ova-100">
+                <PixelIcon name="consult" className="text-ova-700" />
+                <span>Are you a gynaecologist? <b>Apply to join as a doctor</b></span>
               </button>
             </div>
           )}
 
           {step === 1 && (
-            <div className="space-y-3">
-              <h1 className="text-2xl font-bold text-ova-900">What brings you to Ova Cure?</h1>
-              <p className="text-sm text-slate-600">You can switch any time from your profile.</p>
-              {HEALTH_GOALS.map(([k, label, emoji, desc]) => (
-                <button key={k} onClick={() => set("goal", k as Goal)}
-                  className={cx("flex w-full items-start gap-4 rounded-2xl border p-4 text-left transition",
-                    f.goal === k ? "border-ova-600 bg-ova-50 ring-4 ring-ova-100" : "border-ova-100 hover:border-ova-300")}>
-                  <span className="text-2xl">{emoji}</span>
-                  <span><span className="block font-semibold text-ova-900">{label}</span><span className="text-sm text-slate-600">{desc}</span></span>
-                </button>
-              ))}
+            <div className="space-y-5">
+              <div>
+                <h1 className="font-display text-base leading-relaxed text-ova-900 sm:text-lg">{about.full_name.trim().split(" ")[0] || "Hey"}, what brings you here?</h1>
+                <p className="mt-2 text-base text-slate-600">No wrong answer. It just shapes what we show you first.</p>
+              </div>
+              <div className="grid gap-4 p-[3px] sm:grid-cols-2">
+                {([
+                  ["track", "calendar", "Just tracking", "Know when my period is coming. No surprises."],
+                  ["problem", "consult", "Something's off", "Pimples, pain, late periods… I want answers."],
+                ] as const).map(([v, icon, title, sub]) => {
+                  const on = answers.main_reason === v;
+                  return (
+                    <button key={v} type="button" role="radio" aria-checked={on}
+                      onClick={() => setAnswers((a) => ({ ...a, main_reason: v }))}
+                      className={cx("flex flex-col items-start gap-2 p-4 text-left px-card transition-transform duration-75 active:translate-x-[3px] active:translate-y-[3px]",
+                        on ? "bg-ova-600 text-white [--px-drop:var(--color-ova-900)]" : "bg-white text-ova-900 hover:bg-ova-50")}>
+                      <PixelIcon name={icon} className={cx("size-9", on ? "text-white" : "text-ova-700")} />
+                      <span className="font-display text-[11px] uppercase leading-relaxed">{title}</span>
+                      <span className={cx("text-base", on ? "text-ova-100" : "text-slate-600")}>{sub}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {answers.main_reason === "problem" && (
+                <div className="anim-rise space-y-3">
+                  <p className="text-sm font-bold uppercase tracking-wide text-ova-900">What&apos;s bothering you? <span className="font-normal normal-case text-slate-500">Pick any</span></p>
+                  <div className="grid grid-cols-2 gap-3 p-[3px] sm:grid-cols-3" role="group" aria-label="What's bothering you?">
+                    {QUEST_QUESTIONS[1].options!.map(([v, label]) => {
+                      const on = Array.isArray(answers.concerns) && answers.concerns.includes(v);
+                      return (
+                        <button key={v} type="button" role="checkbox" aria-checked={on}
+                          onClick={() => setAnswers((a) => ({ ...a, concerns: toggleMulti(a.concerns, v) }))}
+                          className={cx("flex items-center gap-2 px-3 py-2.5 text-left text-sm font-bold px-frame",
+                            on ? "bg-blush-500 text-white [--px-ink:var(--color-ova-900)]" : "bg-white text-ova-900 [--px-ink:var(--color-ova-200)] hover:[--px-ink:var(--color-ova-500)]")}>
+                          <PixelIcon name={CONCERN_ICON[v] ?? "flower"} className={on ? "text-white" : "text-ova-600"} />
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-sm text-slate-500">A gynaecologist can look at these with you. We&apos;ll point you there after setup.</p>
+                </div>
+              )}
             </div>
           )}
 
           {step === 2 && (
-            <div className="space-y-4">
-              <h1 className="text-2xl font-bold text-ova-900">{f.goal === "menopause" ? "Your periods" : "Tell us about your cycle"}</h1>
-              <Field label={f.goal === "menopause" ? "When did your last period start? (approx.)" : "When did your last period start?"}>
-                <Input type="date" max={todayISO()} disabled={f.unsure_date} value={f.last_period_start} onChange={(e) => set("last_period_start", e.target.value)} />
-              </Field>
-              <label className="flex items-center gap-2 text-sm text-slate-600">
-                <input type="checkbox" checked={f.unsure_date} onChange={(e) => set("unsure_date", e.target.checked)} className="accent-ova-600" />
-                I don&apos;t remember / not sure
-              </label>
-              {f.goal !== "menopause" && (
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Usual cycle length (days)" hint="Typical: 21–35">
-                    <Input type="number" min={15} max={90} value={f.avg_cycle_length} onChange={(e) => set("avg_cycle_length", Number(e.target.value))} />
-                  </Field>
-                  <Field label="Usual period length (days)" hint="Typical: 3–7">
-                    <Input type="number" min={1} max={15} value={f.avg_period_length} onChange={(e) => set("avg_period_length", Number(e.target.value))} />
-                  </Field>
+            <div className="space-y-5">
+              <div className="flex items-start gap-4">
+                <Art name="lock" scale={4} />
+                <div>
+                  <h1 className="font-display text-base leading-relaxed text-ova-900 sm:text-lg">Your data stays yours</h1>
+                  <p className="mt-2 text-base text-slate-600">
+                    Period and health data is sensitive. We encrypt it, never sell it, and share it with a doctor only when you book a consultation and say yes.
+                  </p>
                 </div>
-              )}
-              <Field label="Contraception">
-                <Select value={f.contraception} onChange={(e) => set("contraception", e.target.value)}>
-                  {CONTRACEPTION.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                </Select>
-              </Field>
-            </div>
-          )}
-
-          {step === 3 && (
-            <div className="space-y-4">
-              <ShieldCheck className="size-10 text-ova-600" />
-              <h1 className="text-2xl font-bold text-ova-900">Your privacy comes first</h1>
-              <p className="text-sm text-slate-600">Reproductive health data is sensitive. We encrypt it, never sell it, and only share it with a doctor when you book a consultation and agree to share.</p>
-              {[
-                ["consent_terms", "I agree to the Terms of Use and Privacy Policy.", true],
-                ["consent_health", "I consent to Ova Cure processing my health data to provide tracking, predictions and care (DPDP Act 2023).", true],
-                ["consent_marketing", "Send me helpful tips and offers (optional).", false],
-              ].map(([k, label, req]) => (
-                <label key={k as string} className="flex items-start gap-3 rounded-xl border border-ova-100 p-3 text-sm">
-                  <input type="checkbox" className="mt-0.5 accent-ova-600" checked={f[k as "consent_terms"]} onChange={(e) => set(k as "consent_terms", e.target.checked)} />
-                  <span>{label as string} {req ? <span className="text-rose-500">*</span> : null}</span>
+              </div>
+              {([
+                ["terms", "I agree to the Terms of Use and Privacy Policy.", true],
+                ["health", "I allow Ova Cure to use my health data for tracking, predictions and care (DPDP Act 2023).", true],
+                ["marketing", "Send me health tips and news (optional).", false],
+              ] as const).map(([k, label, req]) => (
+                <label key={k} className="flex cursor-pointer items-start gap-3 bg-white p-3 px-frame [--px-ink:var(--color-ova-200)]">
+                  <input type="checkbox" checked={consent[k]} onChange={(e) => setConsent({ ...consent, [k]: e.target.checked })} />
+                  <span className="text-base">{label} {req && <span className="text-blush-500">*</span>}</span>
                 </label>
               ))}
-              <p className="text-xs text-slate-500">Predictions are estimates and not a diagnosis or contraception method. You can withdraw consent or delete all your data from Profile at any time.</p>
+              <p className="text-sm text-slate-500">You can withdraw consent, download or delete everything from your profile at any time. Predictions are estimates, not a diagnosis or birth control.</p>
             </div>
           )}
 
-          {error && <div className="mt-4"><Alert tone="urgent">{error}</Alert></div>}
+          {step === P_PERIODS && (
+            <GuidedPeriods value={periods} onChange={setPeriods} today={today} onDone={() => setStep(P_QUIZ)} />
+          )}
 
-          <div className="mt-7 flex justify-between">
-            <Button variant="ghost" onClick={() => setStep((s) => s - 1)} disabled={step === 0}>Back</Button>
-            {step < steps.length - 1
-              ? <Button onClick={() => setStep((s) => s + 1)} disabled={!canNext}>Continue</Button>
-              : <Button onClick={finish} loading={busy}>Finish setup</Button>}
-          </div>
+          {step === P_QUIZ && (
+            <QuickQuiz questions={questions} answers={answers}
+              setAnswer={(k: string, v: Answer) => setAnswers((a) => ({ ...a, [k]: v }))}
+              onDone={finish} />
+          )}
+
+          {step === P_CARD && (
+            <CycleCard periods={periodRows} avgCycle={avgCycle} avgPeriod={avgPeriod} today={today}
+              cycleLens={derived.cycleLens} periodLens={derived.periodLens} answers={answers} busy={busy} go={go} />
+          )}
+
+          {error && <div className="mt-5"><Alert tone="urgent">{error}</Alert></div>}
+          {busy && step === P_QUIZ && <p className="mt-4 text-sm text-ova-700">Saving your profile…</p>}
+
+          {step < P_PERIODS && (
+            <div className="mt-8 flex justify-between gap-3">
+              <Button variant="ghost" onClick={() => setStep((s) => s - 1)} disabled={step === 0}><Glyph name="left" />Back</Button>
+              <Button onClick={() => setStep((s) => s + 1)}
+                disabled={step === 0 ? about.full_name.trim().length < 2
+                  : step === 1 ? !answers.main_reason || (answers.main_reason === "problem" && !isAnswered(answers.concerns))
+                  : !consent.terms || !consent.health}>
+                Continue <Glyph name="play" />
+              </Button>
+            </div>
+          )}
+          {step === P_QUIZ && (
+            <div className="mt-6 border-t-2 border-dashed border-ova-100 pt-4">
+              <button onClick={() => setStep(P_PERIODS)} className="text-sm font-bold uppercase text-ova-600 hover:underline">← Edit my periods</button>
+            </div>
+          )}
         </Card>
       </div>
     </div>
   );
 }
+
+function CycleCard({ periods, avgCycle, avgPeriod, today, cycleLens, periodLens, answers, busy, go }: {
+  periods: { start_date: string; end_date: string | null }[]; avgCycle: number; avgPeriod: number; today: string;
+  cycleLens: number[]; periodLens: number[]; answers: Answers; busy: boolean; go: (href: string) => void;
+}) {
+  const stats = computeStats(periods, { avg_cycle_length: avgCycle, avg_period_length: avgPeriod, last_period_start: null }, today);
+  const figo = figoCheck(cycleLens, periodLens);
+  const flags = profileFlags(answers);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <Art name="sparkle" scale={4} className="anim-bob" />
+        <div>
+          <h1 className="font-display text-base leading-relaxed text-ova-900 sm:text-lg">Your cycle card</h1>
+          <p className="flex flex-wrap items-center gap-2 text-sm font-bold uppercase text-emerald-700">Saved ✓
+            <Sticker tilt={-3} className="bg-sun-300 text-ova-900 [--px-ink:var(--color-ova-900)]">Achievement unlocked</Sticker></p>
+        </div>
+      </div>
+
+      {stats.lastStart ? (
+        <div className="grid items-center gap-6 sm:grid-cols-[1fr_1.1fr]">
+          <PixelRing cycle={stats.avgCycle} period={stats.avgPeriod} today={stats.cycleDay} className="mx-auto w-48">
+            <div>
+              <p className="text-xs font-bold uppercase text-slate-500">Next period</p>
+              <p className="font-display text-[11px] leading-relaxed text-ova-900">{nextPeriodLabel(stats)}</p>
+            </div>
+          </PixelRing>
+          <dl className="grid grid-cols-2 gap-3 text-sm">
+            <Box label="Avg cycle" value={`${stats.avgCycle} days`} />
+            <Box label="Avg period" value={`${stats.avgPeriod} days`} />
+            <Box label="Next period" value={fmtDate(stats.nextPeriod, { day: "numeric", month: "short" })} />
+            <Box label="Fertile days" value={stats.fertileStart ? `${fmtDate(stats.fertileStart)}–${fmtDate(stats.fertileEnd)}` : "—"} />
+          </dl>
+        </div>
+      ) : (
+        <Alert tone="info" title="No period dates yet">
+          That&apos;s fine. When your next period starts, tap <b>Period started</b> on your tracker and predictions will begin.
+        </Alert>
+      )}
+
+      {figo.length > 0 && (
+        <div>
+          <p className="mb-2 text-sm font-bold uppercase tracking-wide text-ova-900">How your cycle compares</p>
+          <div className="divide-y-2 divide-dashed divide-ova-100 bg-ova-50 px-4">
+            {figo.map((r) => (
+              <div key={r.label} className="flex items-center justify-between gap-3 py-2.5 text-base">
+                <span>{r.label}<span className="block text-xs text-slate-500">Usual: {r.normal}</span></span>
+                <span className={cx("shrink-0 px-2 py-0.5 font-bold", r.ok ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900")}>
+                  {r.value} {r.ok ? "✓" : "!"}
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Usual ranges from FIGO (International Federation of Gynecology and Obstetrics), 2018.</p>
+        </div>
+      )}
+
+      {flags.length > 0 && (
+        <div className="space-y-3">
+          <p className="text-sm font-bold uppercase tracking-wide text-ova-900">Worth showing a doctor</p>
+          {flags.map((f) => <Alert key={f.flag_type} tone="warning">{f.message}</Alert>)}
+          <Button variant="secondary" loading={busy} onClick={() => go("/consult?context=period")}>Talk to a gynaecologist</Button>
+        </div>
+      )}
+
+      {flags.length === 0 && answers.main_reason === "problem" && (
+        <div className="space-y-3 bg-blush-50 p-4 px-frame [--px-ink:var(--color-blush-300)]">
+          <p className="text-base text-ova-900">You said something feels off. A gynaecologist can go through it with you, with your cycle data already in front of them.</p>
+          <Button variant="secondary" loading={busy} onClick={() => go("/consult?context=period")}>Talk to a gynaecologist</Button>
+        </div>
+      )}
+
+      <Button className="w-full" loading={busy} onClick={() => go("/dashboard")}>Go to my dashboard <Glyph name="play" /></Button>
+    </div>
+  );
+}
+
+const Box = ({ label, value }: { label: string; value: string }) => (
+  <div className="bg-ova-50 p-3">
+    <dt className="text-xs font-bold uppercase text-slate-500">{label}</dt>
+    <dd className="mt-1 text-base font-bold text-ova-900">{value}</dd>
+  </div>
+);

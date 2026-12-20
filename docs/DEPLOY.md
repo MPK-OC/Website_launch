@@ -14,7 +14,12 @@ Time needed: about 30–40 minutes the first time.
 2. Wait for the project to finish setting up (about 2 min).
 3. **SQL Editor → New query**:
    - Open `supabase/migrations/20261101000000_init.sql` from this repo, copy **all** of it, paste, then click **Run**. It should say "Success. No rows returned".
+   - New query again: paste `supabase/migrations/20261208000000_health_profile_waitlist.sql` → **Run**. This adds the health questionnaire, the "coming soon" early-access list and admin totals. It is safe to run twice.
    - New query again: paste `supabase/seed.sql` → **Run** (adds PCOD plans, demo doctors, articles).
+
+   > **Project already set up?** Run only the files in `supabase/migrations/` you haven't run yet, oldest first.
+   > For the Dec 2026 redesign that means `20261208000000_health_profile_waitlist.sql`. Run it **before**
+   > the new code goes live, or sign-up answers and the early-access form won't save.
 4. **Project Settings → API** (also called "API Keys"). Copy these two values for step D:
    - **Project URL**, like `https://abcdefgh.supabase.co`. Copy only this; do **not** add `/rest/v1`.
    - **anon / public key**: the long `eyJ...` key, or the `sb_publishable_...` key.
