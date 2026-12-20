@@ -10,14 +10,14 @@ export { cx };
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "blush";
 const variants: Record<Variant, string> = {
-  primary: "px-btn bg-ova-600 text-white hover:bg-ova-700 [--px-drop:var(--color-ova-900)]",
-  secondary: "px-btn bg-white text-ova-800 hover:bg-ova-50 [--px-drop:var(--color-ova-300)]",
+  primary: "px-btn bg-ova-600 text-white hover:bg-ova-700",
+  secondary: "px-btn bg-white text-ova-800 hover:bg-ova-50",
   ghost: "text-ova-700 hover:bg-ova-100",
-  danger: "px-btn bg-rose-600 text-white hover:bg-rose-700 [--px-drop:var(--color-ova-900)]",
-  blush: "px-btn bg-blush-500 text-white hover:bg-blush-700 [--px-drop:var(--color-ova-900)]",
+  danger: "px-btn bg-rose-600 text-white hover:bg-rose-700",
+  blush: "px-btn bg-blush-500 text-white hover:bg-blush-700",
 };
 const btnBase =
-  "inline-flex select-none items-center justify-center gap-2 px-4 py-2.5 text-[15px] font-bold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex select-none items-center justify-center gap-2 !rounded-full px-5 py-2.5 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Three blinking pixels (loading). */
 export function PixelDots({ className }: { className?: string }) {
@@ -58,7 +58,7 @@ export function Badge({ tone = "ova", children, className }: { tone?: "ova" | "g
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-2 block text-sm font-bold uppercase tracking-wide text-ova-900">{label}</span>
+      <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.14em] text-ova-900/70">{label}</span>
       {children}
       {hint && <span className="mt-2 block text-sm text-slate-500">{hint}</span>}
     </label>
@@ -66,7 +66,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 
 const inputCls =
-  "w-full bg-white px-3.5 py-2.5 text-base text-ova-900 outline-none px-frame [--px-ink:var(--color-ova-300)] placeholder:text-slate-400 focus:[--px-ink:var(--color-ova-600)] disabled:bg-slate-50 disabled:text-slate-400";
+  "w-full bg-white px-3.5 py-2.5 text-base text-ova-900 outline-none px-frame [--px-ink:rgb(47_26_75/0.18)] placeholder:text-slate-400 focus:[--px-ink:var(--color-ova-600)] disabled:bg-slate-50 disabled:text-slate-400";
 export function Input(p: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...p} className={cx(inputCls, p.className)} />;
 }
@@ -91,7 +91,7 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
   return (
     <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="font-display text-lg leading-snug text-ova-900 sm:text-2xl">{title}</h1>
+        <h1 className="font-display text-2xl leading-snug text-ova-900 sm:text-3xl">{title}</h1>
         {subtitle && <p className="mt-2 text-base text-slate-600">{subtitle}</p>}
       </div>
       {action}
@@ -101,7 +101,7 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
 
 export function Spinner({ label = "Loading" }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-3 py-16 font-display text-[11px] uppercase text-ova-600">
+    <div className="flex items-center justify-center gap-3 py-16 font-display text-base uppercase text-ova-600">
       {label} <PixelDots />
     </div>
   );
@@ -136,7 +136,7 @@ export function Stat({ label, value, sub }: { label: string; value: ReactNode; s
   return (
     <div className="bg-white p-4 px-card">
       <p className="text-xs font-bold uppercase tracking-wider text-slate-500">{label}</p>
-      <p className="mt-2 font-display text-base leading-snug text-ova-900">{value}</p>
+      <p className="mt-2 font-display text-2xl leading-snug text-ova-900">{value}</p>
       {sub && <p className="mt-1 text-sm text-slate-500">{sub}</p>}
     </div>
   );

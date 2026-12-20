@@ -5,7 +5,7 @@ import { supabase, track } from "@/lib/supabase";
 import { diffDays, fmtDate, todayISO } from "@/lib/dates";
 import { computeStats, nextPeriodLabel } from "@/lib/cycle";
 import {
-  contraceptionFromAnswer, cycleLengthFromAnswer, figoCheck, goalsFromQuest, isAnswered, profileFlags, QUEST_QUESTIONS, QUESTIONNAIRE_VERSION, QUICK_QUESTIONS, toggleMulti,
+  buildQuiz, contraceptionFromAnswer, cycleLengthFromAnswer, figoCheck, goalsFromQuest, insights, isAnswered, profileFlags, QUEST_QUESTIONS, QUESTIONNAIRE_VERSION, toggleMulti,
   type Answer, type Answers,
 } from "@/lib/questionnaire";
 import { useUser } from "@/components/UserProvider";
@@ -13,11 +13,10 @@ import { Logo } from "@/components/Logo";
 import { GuidedPeriods, periodEnd, type PeriodDraft } from "@/components/PeriodPicker";
 import { QuickQuiz } from "@/components/Questionnaire";
 import { Art, Glyph, PixelIcon, PixelProgress, PixelRing, type IconName } from "@/components/pixel";
-import { Confetti, Sticker } from "@/components/fx";
 import { Alert, Button, Card, cx, Field, Input, Select, Spinner } from "@/components/ui";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const STEPS = ["Say hi", "Your quest", "Privacy", "Your periods", "Quick Qs", "Your cycle card"];
+const STEPS = ["About you", "Your reason", "Privacy", "Your periods", "Your health", "Your summary"];
 const [P_PERIODS, P_QUIZ, P_CARD] = [3, 4, 5];
 const CONCERN_ICON: Record<string, IconName> = {
   acne: "flower", irregular: "calendar", pain: "alert", heavy: "drop", hair: "leaf", weight: "sprout", mood: "bell", ttc: "home", other: "consult",
@@ -49,10 +48,8 @@ export default function Onboarding() {
     const periodLens = periods.map((p) => p.len);
     return { sorted, cycleLens, periodLens };
   }, [periods]);
-  const questions = useMemo(
-    () => QUICK_QUESTIONS.filter((q) => q.key !== "cycle_length" || derived.cycleLens.length < 2),
-    [derived.cycleLens.length],
-  );
+  // The list grows as she answers: each core question can bring its own follow-ups.
+  const questions = useMemo(() => buildQuiz(answers, derived.cycleLens.length >= 2), [answers, derived.cycleLens.length]);
 
   if (loading || !user) return <Spinner />;
   const today = todayISO();
@@ -116,23 +113,24 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="min-h-screen px-4 py-8 sm:py-12">
-      <div className="mx-auto max-w-xl">
+    <div className="relative min-h-screen overflow-hidden px-4 py-8 sm:py-12">
+      <div className="orb pointer-events-none fixed -right-[16vmin] -top-[16vmin] size-[52vmin] opacity-60" />
+      <div className="orb pointer-events-none fixed -bottom-[22vmin] -left-[18vmin] size-[48vmin] opacity-30" />
+      <div className="relative mx-auto max-w-xl">
         <div className="mb-6 flex items-center justify-between gap-4">
           <Logo href={null} />
-          <span className="bg-ova-900 px-2 py-1 font-display text-[10px] uppercase text-white">Lvl {step + 1}/{STEPS.length}</span>
+          <span className="text-sm font-medium text-slate-500">Step {step + 1} of {STEPS.length}</span>
         </div>
         <PixelProgress value={step + 1} total={STEPS.length} className="mb-2" />
         <p className="mb-6 text-sm font-bold uppercase tracking-wide text-ova-700">{STEPS[step]}</p>
 
         <Card className="relative p-6 sm:p-8">
-          {step === P_CARD && <Confetti />}
           {step === 0 && (
             <div className="space-y-5">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h1 className="font-display text-base leading-relaxed text-ova-900 sm:text-lg">Hey! Let&apos;s set you up</h1>
-                  <p className="mt-2 text-base text-slate-600">3 minutes, zero judgement. Your answers stay private.</p>
+                  <h1 className="font-display text-2xl leading-tight text-ova-900 sm:text-3xl">Let&apos;s get to know you</h1>
+                  <p className="mt-2 text-base text-slate-600">About 3 minutes. Your answers stay private.</p>
                 </div>
                 <Art name="heart" scale={4} className="anim-bob" />
               </div>
@@ -169,22 +167,22 @@ export default function Onboarding() {
           {step === 1 && (
             <div className="space-y-5">
               <div>
-                <h1 className="font-display text-base leading-relaxed text-ova-900 sm:text-lg">{about.full_name.trim().split(" ")[0] || "Hey"}, what brings you here?</h1>
+                <h1 className="font-display text-2xl leading-tight text-ova-900 sm:text-3xl">{about.full_name.trim().split(" ")[0] || "Hey"}, what brings you here?</h1>
                 <p className="mt-2 text-base text-slate-600">No wrong answer. It just shapes what we show you first.</p>
               </div>
               <div className="grid gap-4 p-[3px] sm:grid-cols-2">
                 {([
-                  ["track", "calendar", "Just tracking", "Know when my period is coming. No surprises."],
-                  ["problem", "consult", "Something's off", "Pimples, pain, late periods… I want answers."],
+                  ["track", "calendar", "Just tracking", "I want to know when my period is coming."],
+                  ["problem", "consult", "Something feels off", "Acne, pain, late periods… I want answers."],
                 ] as const).map(([v, icon, title, sub]) => {
                   const on = answers.main_reason === v;
                   return (
                     <button key={v} type="button" role="radio" aria-checked={on}
                       onClick={() => setAnswers((a) => ({ ...a, main_reason: v }))}
-                      className={cx("flex flex-col items-start gap-2 p-4 text-left px-card transition-transform duration-75 active:translate-x-[3px] active:translate-y-[3px]",
+                      className={cx("flex flex-col items-start gap-2 p-4 text-left px-card transition-transform active:scale-[0.99]",
                         on ? "bg-ova-600 text-white [--px-drop:var(--color-ova-900)]" : "bg-white text-ova-900 hover:bg-ova-50")}>
                       <PixelIcon name={icon} className={cx("size-9", on ? "text-white" : "text-ova-700")} />
-                      <span className="font-display text-[11px] uppercase leading-relaxed">{title}</span>
+                      <span className="text-lg font-semibold">{title}</span>
                       <span className={cx("text-base", on ? "text-ova-100" : "text-slate-600")}>{sub}</span>
                     </button>
                   );
@@ -218,7 +216,7 @@ export default function Onboarding() {
               <div className="flex items-start gap-4">
                 <Art name="lock" scale={4} />
                 <div>
-                  <h1 className="font-display text-base leading-relaxed text-ova-900 sm:text-lg">Your data stays yours</h1>
+                  <h1 className="font-display text-2xl leading-tight text-ova-900 sm:text-3xl">Your data stays yours</h1>
                   <p className="mt-2 text-base text-slate-600">
                     Period and health data is sensitive. We encrypt it, never sell it, and share it with a doctor only when you book a consultation and say yes.
                   </p>
@@ -285,15 +283,15 @@ function CycleCard({ periods, avgCycle, avgPeriod, today, cycleLens, periodLens,
   const stats = computeStats(periods, { avg_cycle_length: avgCycle, avg_period_length: avgPeriod, last_period_start: null }, today);
   const figo = figoCheck(cycleLens, periodLens);
   const flags = profileFlags(answers);
+  const notes = insights(answers, { allUsual: figo.length > 0 && figo.every((r) => r.ok !== false), cycles: cycleLens.length });
 
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <Art name="sparkle" scale={4} className="anim-bob" />
         <div>
-          <h1 className="font-display text-base leading-relaxed text-ova-900 sm:text-lg">Your cycle card</h1>
-          <p className="flex flex-wrap items-center gap-2 text-sm font-bold uppercase text-emerald-700">Saved ✓
-            <Sticker tilt={-3} className="bg-sun-300 text-ova-900 [--px-ink:var(--color-ova-900)]">Achievement unlocked</Sticker></p>
+          <h1 className="font-display text-2xl leading-tight text-ova-900 sm:text-3xl">Your summary</h1>
+          <p className="text-sm font-medium text-emerald-700">Saved to your profile ✓</p>
         </div>
       </div>
 
@@ -302,7 +300,7 @@ function CycleCard({ periods, avgCycle, avgPeriod, today, cycleLens, periodLens,
           <PixelRing cycle={stats.avgCycle} period={stats.avgPeriod} today={stats.cycleDay} className="mx-auto w-48">
             <div>
               <p className="text-xs font-bold uppercase text-slate-500">Next period</p>
-              <p className="font-display text-[11px] leading-relaxed text-ova-900">{nextPeriodLabel(stats)}</p>
+              <p className="font-display text-base leading-tight text-ova-900">{nextPeriodLabel(stats)}</p>
             </div>
           </PixelRing>
           <dl className="grid grid-cols-2 gap-3 text-sm">
@@ -332,6 +330,19 @@ function CycleCard({ periods, avgCycle, avgPeriod, today, cycleLens, periodLens,
             ))}
           </div>
           <p className="mt-2 text-xs text-slate-500">Usual ranges from FIGO (International Federation of Gynecology and Obstetrics), 2018.</p>
+        </div>
+      )}
+
+      {notes.length > 0 && (
+        <div className="space-y-3">
+          <p className="text-sm font-semibold uppercase tracking-wide text-ova-900">What your answers tell us</p>
+          {notes.map((n) => (
+            <div key={n.title} className={cx("p-4", n.tone === "good" ? "bg-mint-100/60" : "bg-ova-50")}>
+              <p className="font-semibold text-ova-900">{n.title}</p>
+              <p className="mt-1 text-base leading-relaxed text-slate-700">{n.text}</p>
+            </div>
+          ))}
+          <p className="text-xs text-slate-500">These are observations to discuss with a doctor, not a diagnosis.</p>
         </div>
       )}
 

@@ -62,7 +62,7 @@ export default function HealthProfile() {
     return (
       <Card className="mx-auto max-w-xl space-y-5 text-center">
         <Art name="sparkle" scale={5} className="anim-bob mx-auto" />
-        <h1 className="font-display text-base leading-relaxed text-ova-900">Profile complete!</h1>
+        <h1 className="font-display text-2xl leading-tight text-ova-900">Profile complete!</h1>
         <p className="text-lg text-slate-600">Thank you. If you book a consultation and choose to share, your doctor sees this summary before the call.</p>
         <Button onClick={() => router.push("/dashboard")}>Back to home <Glyph name="play" /></Button>
       </Card>
@@ -78,7 +78,7 @@ export default function HealthProfile() {
       </div>
       <Card className="space-y-8">
         <div>
-          <h2 className="font-display text-sm leading-relaxed text-ova-900">{section.title}</h2>
+          <h2 className="font-display text-xl leading-tight text-ova-900">{section.title}</h2>
           <p className="mt-2 text-base text-slate-600">{section.intro}</p>
         </div>
         {section.questions.map((q) => (

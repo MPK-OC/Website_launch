@@ -74,7 +74,7 @@ function PeriodsManager() {
       {editing && (
         <Card className="space-y-5">
           <div>
-            <h2 className="font-display text-sm leading-relaxed text-ova-900">{editing.id ? "Edit period" : "Add a period"}</h2>
+            <h2 className="font-display text-xl leading-tight text-ova-900">{editing.id ? "Edit period" : "Add a period"}</h2>
             <p className="mt-2 text-base text-slate-600">Tap the first day, then set how many days it lasted. Use the month buttons to jump back.</p>
           </div>
           <PeriodEntry value={editing.draft} onChange={(draft) => setEditing({ ...editing, draft })} today={t.today}

@@ -35,7 +35,7 @@ export function ComingSoon({ feature }: { feature: "pcod" | "pregnancy" | "menop
           <p className="inline-flex items-center gap-1.5 bg-ova-900 px-2 py-1 text-xs font-bold uppercase text-white">
             <PixelIcon name="lock" className="size-3" /> Coming soon
           </p>
-          <h1 className="mt-3 font-display text-lg leading-relaxed text-ova-900 sm:text-2xl">{f.title}</h1>
+          <h1 className="mt-3 font-display text-2xl leading-tight text-ova-900 sm:text-3xl">{f.title}</h1>
         </div>
       </div>
       <p className="max-w-2xl text-lg text-slate-700">{f.intro}</p>
@@ -56,7 +56,7 @@ export function ComingSoon({ feature }: { feature: "pcod" | "pregnancy" | "menop
         <Card className="space-y-5">
           <div className="flex items-center gap-3">
             <Art name="heart" scale={3} />
-            <p className="font-display text-xs leading-relaxed text-ova-900">Get early access</p>
+            <p className="font-display text-base leading-tight text-ova-900">Get early access</p>
           </div>
           <WaitlistForm source={feature} defaultInterests={[feature]} />
         </Card>

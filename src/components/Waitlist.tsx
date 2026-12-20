@@ -55,7 +55,7 @@ export function WaitlistForm({ source, defaultInterests = [] }: { source: string
     return (
       <div className="anim-pop flex flex-col items-center gap-3 py-6 text-center">
         <Art name="heart" scale={5} className="anim-bob" />
-        <p className="font-display text-sm leading-relaxed text-ova-900">You&apos;re on the list!</p>
+        <p className="font-display text-xl leading-tight text-ova-900">You&apos;re on the list!</p>
         <p className="max-w-sm text-base text-slate-600">We&apos;ll write to you as soon as it opens. Thank you for helping us build this.</p>
       </div>
     );

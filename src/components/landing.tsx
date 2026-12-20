@@ -1,0 +1,262 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ArrowDown, ArrowRight } from "lucide-react";
+import { cx } from "@/lib/cx";
+import { addDays, fmtDate, todayISO } from "@/lib/dates";
+import { computeStats, PHASE_INFO } from "@/lib/cycle";
+import { Logo } from "./Logo";
+import { MonthGrid, MonthNav, type DayState } from "./PeriodPicker";
+
+/** Fade content up the first time it scrolls into view. */
+export function Reveal({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { el.classList.add("in"); io.disconnect(); } }, { threshold: 0.15 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return <div ref={ref} className={cx("reveal", className)} style={{ transitionDelay: `${delay}ms` }}>{children}</div>;
+}
+
+const CHAPTERS = [["intro", "Intro"], ["cycle", "Cycle"], ["try", "Try it"], ["care", "Care"]] as const;
+
+/** Fixed top bar: chapter links on the left, the logo in the middle, one button on the right. Light text over the dark intro. */
+export function ChapterNav() {
+  const [active, setActive] = useState("intro");
+  const [dark, setDark] = useState(true);
+  useEffect(() => {
+    const onScroll = () => {
+      const mid = window.innerHeight * 0.4;
+      let cur = "intro";
+      for (const [id] of CHAPTERS) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top <= mid) cur = id; }
+      setActive(cur);
+      const intro = document.getElementById("intro");
+      setDark(!!intro && intro.getBoundingClientRect().bottom > 60);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return (
+    <header className={cx("fixed inset-x-0 top-0 z-40 transition-colors duration-500", dark ? "text-white" : "bg-cream/80 text-ova-900 backdrop-blur-md")}>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-5 py-4 sm:px-8">
+        <nav className="hidden items-center gap-6 text-sm font-medium md:flex" aria-label="Sections">
+          {CHAPTERS.map(([id, label]) => (
+            <a key={id} href={`#${id}`} className={cx("flex items-center gap-2 transition-opacity", active === id ? "opacity-100" : "opacity-60 hover:opacity-100")}>
+              <span className={cx("size-2 !rounded-full transition-colors", active === id ? "bg-blush-400" : "bg-transparent")} />{label}
+            </a>
+          ))}
+        </nav>
+        <span className="md:hidden" />
+        <Logo tone={dark ? "light" : "brand"} />
+        <div className="flex items-center justify-end gap-4">
+          <Link href="/login" className="hidden text-sm font-medium opacity-80 hover:opacity-100 sm:inline">Sign in</Link>
+          <Link href="/login" className="group flex items-center">
+            <span className="whitespace-nowrap !rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-ova-900 shadow-[0_0_0_1px_rgb(47_26_75/0.08)]">Start free</span>
+            <span className="-ml-1 grid size-10 place-items-center !rounded-full bg-blush-500 text-white transition-transform group-hover:translate-x-1"><ArrowRight className="size-4" /></span>
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+// A handful of faint stars, as layered radial gradients
+const STARS = [[8, 18, 1.2], [17, 42, 1], [26, 12, 1.4], [33, 30, 0.9], [44, 8, 1.1], [58, 22, 1.3], [66, 38, 0.9], [73, 10, 1.2], [84, 28, 1], [92, 16, 1.4], [12, 62, 0.9], [88, 56, 1.1], [50, 48, 0.8], [39, 58, 1], [78, 70, 0.9]]
+  .map(([x, y, r]) => `radial-gradient(${r}px ${r}px at ${x}% ${y}%, rgb(255 255 255 / 0.85), transparent 100%)`).join(", ");
+
+/**
+ * Intro: a glowing orb fills the screen like a rising sun. As you scroll it lifts, shrinks and settles,
+ * while the wordmark fades in behind it. Scroll progress is written to --p (0 → 1) and CSS does the rest.
+ */
+export function OrbIntro() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const r = el.getBoundingClientRect();
+      const p = Math.max(0, Math.min(1, -r.top / (r.height - window.innerHeight)));
+      el.style.setProperty("--p", p.toFixed(4));
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); cancelAnimationFrame(raf); };
+  }, []);
+  // helpers: f(a,b) = value that runs 0→1 while --p goes a→b
+  const ramp = (a: number, b: number) => `clamp(0, calc((var(--p) - ${a}) / ${b - a}), 1)`;
+  return (
+    <section id="intro" ref={ref} className="relative h-[240vh]" style={{ "--p": 0 } as CSSProperties}>
+      <div className="grain sticky top-0 h-screen overflow-hidden !rounded-none bg-[linear-gradient(180deg,#2a1640_0%,#4a2466_38%,#8a3f7a_68%,#d9799b_100%)]">
+        {/* stars, fading in as the orb lifts */}
+        <div className="absolute inset-x-0 top-0 h-[55vh]" style={{ opacity: ramp(0.25, 0.7), backgroundImage: STARS }} />
+        {/* horizon haze */}
+        <div className="absolute inset-x-0 top-[52vh] h-[30vh] blur-2xl" style={{ opacity: ramp(0.2, 0.7), background: "radial-gradient(60% 100% at 50% 60%, rgb(255 170 200 / 0.55), transparent 70%)" }} />
+        {/* dunes: far, then two near ones */}
+        <div className="absolute inset-x-[-15%] bottom-[-20vh] h-[50vh] !rounded-[50%] bg-[linear-gradient(180deg,#8d4a8c_0%,#5f2f73_60%)]" style={{ opacity: ramp(0.1, 0.5) }} />
+        <div className="absolute bottom-[-27vh] left-[-25%] h-[46vh] w-[85%] !rounded-[50%] bg-[linear-gradient(180deg,#f0c4d8_0%,#c98ab4_55%,#9a5c98_100%)]" style={{ opacity: ramp(0.2, 0.6) }} />
+        <div className="absolute bottom-[-29vh] right-[-25%] h-[48vh] w-[90%] !rounded-[50%] bg-[linear-gradient(180deg,#f7d9e5_0%,#d9a0c2_50%,#a8689f_100%)] shadow-[0_-30px_80px_rgb(42_22_64/0.35)]" style={{ opacity: ramp(0.2, 0.6) }} />
+
+        {/* wordmark */}
+        <p aria-hidden className="font-brand absolute inset-x-0 top-[13vh] z-10 text-[38vw] sm:top-[8vh] sm:text-[clamp(6.5rem,min(25vw,46vh),24rem)] bg-[linear-gradient(180deg,#ffffff_20%,#ffd3e2_95%)] bg-clip-text text-center leading-none text-transparent drop-shadow-[0_10px_40px_rgb(42_22_64/0.45)]"
+          style={{ opacity: ramp(0.18, 0.55), transform: `translateY(calc((1 - ${ramp(0.18, 0.7)}) * 8vh))` }}>
+          Ova
+        </p>
+
+        {/* pool the orb comes to rest in: water, the orb's glow on it, then the near rim drawn over the orb */}
+        <div className="absolute left-1/2 top-[67vh] z-10 h-[15vmin] w-[58vmin] -translate-x-1/2" style={{ opacity: ramp(0.4, 0.75) }}>
+          <div className="absolute inset-0 translate-y-[1.6vmin] !rounded-[50%] bg-[#7d3f7c] shadow-[0_34px_60px_-10px_rgb(32_14_52/0.7)]" />
+          <div className="absolute inset-0 !rounded-[50%] bg-[radial-gradient(60%_80%_at_50%_45%,#ffd0de_0%,#e78fb4_38%,#9a4f93_100%)] shadow-[inset_0_6px_18px_rgb(60_20_80/0.55)]" />
+          <div className="absolute inset-[18%_28%] !rounded-[50%] bg-white/70 blur-md" style={{ opacity: ramp(0.6, 1) }} />
+        </div>
+        <div className="pointer-events-none absolute left-1/2 top-[67vh] z-30 h-[15vmin] w-[58vmin] -translate-x-1/2 !rounded-[50%] border-[1.7vmin] border-[#fbe6ee] shadow-[0_3px_0_#e3b9cf]"
+          style={{ opacity: ramp(0.4, 0.75), clipPath: "inset(48% -5% -30% -5%)" }} />
+        <div className="pointer-events-none absolute left-1/2 top-[67vh] z-10 h-[15vmin] w-[58vmin] -translate-x-1/2 !rounded-[50%] border-[1.7vmin] border-[#f3d3e0]"
+          style={{ opacity: ramp(0.4, 0.75) }} />
+
+        {/* the orb */}
+        <div className="absolute left-1/2 top-1/2 z-20 size-[68vmin]"
+          style={{ transform: `translate(-50%, -50%) translateY(calc(34vh - var(--p) * (17vh + 4vmin))) scale(calc(1.95 - var(--p) * 1.61))` }}>
+          <div className="orb orb-breathe size-full" style={{ "--o1": "#fff0c9", "--o2": "#ff9dbd", "--o3": "#c0447c" } as CSSProperties} />
+        </div>
+
+        {/* first-screen line */}
+        <div className="absolute inset-x-0 bottom-8 z-30 flex flex-col items-center gap-3 text-ova-900" style={{ opacity: `calc(1 - ${ramp(0, 0.15)})` }}>
+          <h1 className="font-serif px-6 text-center text-3xl sm:text-5xl">Your cycle, <em className="italic">understood.</em></h1>
+          <span className="mt-2 text-sm font-medium opacity-80">Scroll to discover</span>
+          <span className="grid size-9 place-items-center !rounded-full bg-ova-900 text-white"><ArrowDown className="size-4" /></span>
+        </div>
+
+        {/* settled caption */}
+        <div className="absolute bottom-8 left-5 z-30 max-w-xs text-white sm:left-8" style={{ opacity: ramp(0.65, 0.9) }}>
+          <p className="text-sm leading-relaxed sm:text-base">A period tracker and online gynaecologist, made for women in India.</p>
+          <Link href="/login" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold underline underline-offset-4">Start free <ArrowRight className="size-4" /></Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** "Try it": tap the first day of your last period and see the prediction, before signing up. Nothing is saved. */
+export function TryIt() {
+  const [today, setToday] = useState<string | null>(null);
+  const [start, setStart] = useState<string | null>(null);
+  const [ym, setYm] = useState({ y: 2026, m: 0 });
+  useEffect(() => {
+    const t = todayISO();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setToday(t);
+    setYm({ y: Number(t.slice(0, 4)), m: Number(t.slice(5, 7)) - 1 });
+  }, []);
+  if (!today) return <div className="h-[420px]" />;
+  const min = addDays(today, -60);
+  const stats = start ? computeStats([{ start_date: start, end_date: addDays(start, 4) }], { avg_cycle_length: 28, avg_period_length: 5, last_period_start: null }, today) : null;
+  const state = (d: string): DayState => ({
+    disabled: d > today || d < min, today: d === today, selected: d === start,
+    tone: start && d >= start && d <= addDays(start, 4) && d <= today ? "period" : stats?.nextPeriod && d >= stats.nextPeriod && d <= addDays(stats.nextPeriod, 4) ? "predicted" : undefined,
+  });
+  const phase = stats?.phase ? PHASE_INFO[stats.phase] : null;
+  return (
+    <div className="grid items-start gap-8 lg:grid-cols-2">
+      <div className="bg-white p-5 px-card sm:p-6">
+        <MonthNav ym={ym} setYm={setYm} months={3} latest={today} />
+        <div className="mt-3"><MonthGrid year={ym.y} month={ym.m} state={state} onPick={setStart} /></div>
+      </div>
+      <div className="min-h-[300px]">
+        {!stats ? (
+          <p className="font-serif text-3xl leading-tight text-ova-900/50 sm:text-4xl">Tap the first day of your last period. <em className="italic">We&apos;ll do the rest.</em></p>
+        ) : (
+          <div key={start} className="anim-rise space-y-5">
+            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-blush-500">Your estimate</p>
+            <p className="font-serif text-4xl leading-[1.05] text-ova-900 sm:text-5xl">
+              Next period around <em className="italic text-blush-500">{stats.nextPeriod ? fmtDate(stats.nextPeriod, { day: "numeric", month: "long" }) : "—"}</em>
+            </p>
+            {phase && stats.cycleDay && (
+              <div className="space-y-2 text-lg leading-relaxed text-slate-700">
+                <p>Today is <b className="text-ova-900">day {stats.cycleDay}</b> of your cycle: the <b style={{ color: phase.color }}>{phase.label.toLowerCase()}</b>.</p>
+                <p>{phase.mood} {phase.energy}</p>
+              </div>
+            )}
+            <p className="text-sm text-slate-500">This uses a 28-day average. Add your last three periods and it uses your own cycle length instead.</p>
+            <Link href="/login" className="inline-flex items-center gap-2 !rounded-full bg-ova-600 px-5 py-3 font-semibold text-white px-btn hover:bg-ova-700">Save this and start free <ArrowRight className="size-4" /></Link>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** A ring of text that turns slowly, with a small orb in the middle. */
+export function SpinBadge({ text, className }: { text: string; className?: string }) {
+  return (
+    <div className={cx("relative size-40", className)} aria-hidden>
+      <svg viewBox="0 0 200 200" className="spin-slow size-full">
+        <defs><path id="ring" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0" /></defs>
+        <text className="fill-current text-[15px] font-medium uppercase tracking-[0.32em]"><textPath href="#ring">{text}</textPath></text>
+      </svg>
+      <div className="orb absolute inset-[34%]" style={{ "--o1": "#fff0c9", "--o2": "#ff9dbd", "--o3": "#c0447c" } as CSSProperties} />
+    </div>
+  );
+}
+
+const RINGS = [
+  { r: 186, size: 30, text: "PCOS · PCOD CARE · ".repeat(3), fill: "#fbf4ef", dur: 70 },
+  { r: 134, size: 23, text: "PREGNANCY PLANNING · ".repeat(3), fill: "#f1e3e6", dur: 55 },
+  { r: 92, size: 16, text: "MENOPAUSE CARE · ".repeat(3), fill: "#fbf4ef", dur: 42 },
+  { r: 60, size: 10, text: "COMING SOON · ".repeat(4), fill: "#f1e3e6", dur: 30 },
+];
+
+/** Rings of text turning around a small orb: one ring for each kind of care that is on its way. */
+export function CareRings({ className }: { className?: string }) {
+  return (
+    <div className={cx("relative aspect-square", className)} role="img" aria-label="Coming soon: PCOS and PCOD care, pregnancy planning, menopause care">
+      <svg viewBox="0 0 440 440" className="size-full" aria-hidden>
+        {RINGS.map((g, i) => {
+          const d = `M220,220 m-${g.r},0 a${g.r},${g.r} 0 1,1 ${g.r * 2},0 a${g.r},${g.r} 0 1,1 -${g.r * 2},0`;
+          return (
+            <g key={g.r}>
+              <circle cx="220" cy="220" r={g.r + g.size * 0.95} fill={g.fill} />
+              <g className="spin-slow" style={{ transformOrigin: "220px 220px", animationDuration: `${g.dur}s`, animationDirection: i % 2 ? "reverse" : "normal" }}>
+                <path id={`care-ring-${i}`} d={d} fill="none" />
+                <text fontSize={g.size} className="font-serif fill-ova-900/45" style={{ fontWeight: 400, letterSpacing: 0 }}>
+                  <textPath href={`#care-ring-${i}`} textLength={2 * Math.PI * g.r - 2} lengthAdjust="spacing">{g.text}</textPath>
+                </text>
+              </g>
+            </g>
+          );
+        })}
+        <circle cx="220" cy="220" r="44" fill="#fbf4ef" />
+      </svg>
+      <div className="orb orb-breathe absolute inset-[43.5%]" style={{ "--o1": "#fff0c9", "--o2": "#ff9dbd", "--o3": "#c0447c" } as CSSProperties} />
+    </div>
+  );
+}
+
+/**
+ * Opening card: a plain cream screen with one arch and the logo, then the arch grows to fill the screen
+ * and the page appears behind it. Plays once per browser session; all timing is in globals.css (.pre-*).
+ */
+export function Preloader() {
+  const [gone, setGone] = useState(false);
+  useEffect(() => { try { sessionStorage.setItem("ova-intro", "1"); } catch {} }, []);
+  if (gone) return null;
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: `try{if(sessionStorage.getItem("ova-intro"))document.documentElement.dataset.introSeen="1"}catch(e){}` }} />
+      <div className="pre grain fixed inset-0 z-[60] grid place-items-center !rounded-none bg-[#f6efe9]" aria-hidden
+        onAnimationEnd={(e) => { if (e.animationName === "pre-out") setGone(true); }}>
+        <div className="flex flex-col items-center gap-6">
+          <div className="pre-arch arch h-36 w-24 bg-[linear-gradient(180deg,#ffb3cc,#f47fa9)]" />
+          <div className="pre-logo"><Logo href={null} /></div>
+        </div>
+      </div>
+    </>
+  );
+}

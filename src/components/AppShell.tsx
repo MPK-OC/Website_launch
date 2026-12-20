@@ -74,7 +74,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         return (
           <Link key={it.href} href={it.href}
             className={cx("mb-0.5 flex items-center gap-3 px-3 py-2 text-base font-semibold",
-              active ? "bg-ova-900 text-white" : soon ? "text-ova-900/55 hover:bg-ova-50" : "text-ova-900 hover:bg-ova-100")}>
+              active ? "!rounded-full bg-ova-900 text-white" : soon ? "text-ova-900/55 hover:bg-ova-50" : "text-ova-900 hover:bg-ova-100")}>
             {"pixel" in it ? <PixelIcon name={it.pixel} /> : <it.lucide className="size-5" />}
             <span className="flex-1">{it.label}</span>
             {soon && <PixelIcon name="lock" className="size-3 opacity-60" />}
@@ -97,7 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         )}
       </div>
-      <div className="border-t-[3px] border-ova-100 pt-3">
+      <div className="border-t border-ova-100 pt-3">
         <p className="truncate px-3 text-base font-bold text-ova-900">{profile.full_name || "Welcome"}</p>
         <p className="truncate px-3 text-sm text-slate-500">{profile.phone ? `+${profile.phone}` : profile.email}</p>
         <button onClick={signOut} className="mt-2 flex w-full items-center gap-3 px-3 py-2 text-base font-semibold text-slate-600 hover:bg-ova-50">
@@ -109,7 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r-[3px] border-ova-900 bg-white p-4 lg:flex">
+      <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-ova-900/10 bg-[#f6efe9] !rounded-none p-4 lg:flex">
         <div className="mb-6 px-2"><Logo href="/dashboard" /></div>
         {nav}
       </aside>
@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {open && (
         <div className="no-print fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-ova-900/40" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col border-r-[3px] border-ova-900 bg-white p-4">
+          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col border-r border-ova-100 bg-white p-4">
             <div className="mb-6 flex items-center justify-between px-2">
               <Logo href="/dashboard" />
               <button onClick={() => setOpen(false)} aria-label="Close menu" className="p-1 text-ova-900"><PixelIcon name="close" /></button>
@@ -128,7 +128,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b-[3px] border-ova-900 bg-cream/95 px-4 py-3 backdrop-blur-sm lg:px-8">
+        <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-ova-900/10 bg-cream/90 px-4 py-3 backdrop-blur-sm lg:px-8">
           <div className="flex items-center gap-3">
             <button className="p-1 text-ova-900 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><PixelIcon name="menu" /></button>
             <span className="lg:hidden"><Logo size="sm" href="/dashboard" /></span>

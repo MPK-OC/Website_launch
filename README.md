@@ -3,8 +3,8 @@
 Women's health platform. **Live now:** period tracker and online gynaecologist consultations.
 **Coming soon** (an early-access form is live; the full features are built but hidden): PCOS/PCOD care,
 pregnancy planning and menopause care. Patient app, doctor portal and admin portal are all in this one
-Next.js app (role-based). The look is retro 8-bit: fonts are Pixelify Sans and Press Start 2P, and the
-sprites are hand-coded in `src/components/pixel.tsx`.
+Next.js app (role-based). The look is editorial: Cormorant Garamond headings, Plus Jakarta Sans body, the Lobster Two
+logo, and a glowing orb motif. The front page pieces are in `src/components/landing.tsx`.
 
 **Stack:** Next.js 16 (App Router) · Tailwind CSS 4 · Supabase (Postgres + Auth + RLS) · Jitsi (free video)
 **Cost to run locally:** ₹0. No domain, SMS or payment provider needed.
@@ -50,7 +50,7 @@ update profiles set role = 'admin' where phone = '919999900009';
 ```
 
 ### Try the complete loop
-1. **Patient** (`9999900001`): onboarding (what brings you here → tap your last 3 to 6 periods → 7 quick
+1. **Patient** (`9999900001`): onboarding (what brings you here → tap your last 3 to 6 periods → a short set of
    questions → cycle card) →
    log a day → Tracker → Consult → book a doctor. The deeper health profile is at Profile → Health profile.
 2. **Doctor** (`9999900002`): on onboarding click *"I'm a gynaecologist"* → submit application.
@@ -101,7 +101,7 @@ src/app/(app)/profile/health     Full health profile (6 short sections)
 src/app/(app)/doctor/*           Doctor portal: apply, dashboard, consult workspace, availability
 src/app/(app)/admin/*            Admin: metrics + anonymous profile totals, doctor verification,
                                  appointments, CMS, users, early-access list (CSV)
-src/components/pixel.tsx         8-bit sprites, icons, cycle ring
+src/components/pixel.tsx         icons, cycle ring (names are historical)
 src/components/PeriodPicker.tsx  Tap-to-fill period calendar (sign-up + past periods)
 src/lib/questionnaire.ts         Sign-up + profile questions and flag rules (sources in file header)
 src/lib/cycle.ts                 Prediction engine (rule-based; swap for ML later)

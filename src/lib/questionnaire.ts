@@ -26,6 +26,8 @@ export interface Question {
   unit?: string;
   min?: number;
   max?: number;
+  /** Follow-up questions only: shown above the question, e.g. "Because you mentioned acne". */
+  why?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -291,6 +293,143 @@ export const PROFILE_SECTIONS: readonly Section[] = [
 ];
 
 export const PROFILE_QUESTION_COUNT = PROFILE_SECTIONS.reduce((n, s) => n + s.questions.length, 0);
+
+// ---------------------------------------------------------------------------
+// Follow-up questions: asked only when an earlier answer calls for them, the way a
+// gynaecologist takes a history (site and timing of acne, character of pain, what changed
+// before cycles became irregular, and so on).
+// ---------------------------------------------------------------------------
+interface FollowUp extends Question { when: (a: Answers) => boolean; after: string }
+
+const concern = (a: Answers, v: string) => a.main_reason === "problem" && has(a, "concerns", v);
+const profileQ = (key: string) => PROFILE_SECTIONS.flatMap((s) => s.questions).find((q) => q.key === key)!;
+const irregularAns = (a: Answers) => ["irregular", "missed", "none"].includes(String(a.regularity));
+const strongPain = (a: Answers) => a.pain === "strong" || a.pain === "disabling";
+const heavyAns = (a: Answers) => a.pad_change === "1_2" || a.pad_change === "lt1";
+
+const FOLLOW_UPS: readonly FollowUp[] = [
+  {
+    key: "acne_where", after: "body_signs", why: "Because you mentioned acne",
+    when: (a) => concern(a, "acne") || has(a, "body_signs", "acne"),
+    q: "Where do you mostly get the pimples?",
+    help: "The location tells a doctor a lot about the cause.",
+    options: [["jaw", "Jawline, chin or neck"], ["face", "Cheeks or forehead"], ["body", "Back or chest"], ["all", "All over"]],
+  },
+  {
+    key: "acne_timing", after: "body_signs", why: "Because you mentioned acne",
+    when: (a) => concern(a, "acne") || has(a, "body_signs", "acne"),
+    q: "Do they flare up at a particular time?",
+    options: [["before", "In the week before my period"], ["during", "During my period"], ["always", "They are always there"], ["random", "No pattern I can see"]],
+  },
+  {
+    key: "longest_gap", after: "regularity", why: "Because your periods are not regular",
+    when: (a) => irregularAns(a) || concern(a, "irregular"),
+    q: "In the last year, what is the longest you have gone without a period?",
+    options: [["lt35", "Less than 35 days"], ["35_60", "35 to 60 days"], ["60_90", "2 to 3 months"], ["gt90", "More than 3 months"], ["unsure", "Not sure"]],
+  },
+  {
+    key: "recent_changes", after: "regularity", why: "Because your periods are not regular", multi: true,
+    when: (a) => irregularAns(a) || concern(a, "irregular"),
+    q: "Did anything change in the months before they became irregular?",
+    help: "Cycles respond to what is happening in the rest of your life.",
+    options: [
+      ["stress", "A lot of stress (exams, work, family)"], ["weight_gain", "I gained weight"], ["weight_loss", "I lost weight or was dieting"],
+      ["exercise", "Much more exercise than before"], ["sleep", "Night shifts or badly disturbed sleep"], ["medicine", "A new medicine or pill"],
+      ["always", "They have always been like this"], ["none", "None of these"],
+    ],
+  },
+  {
+    key: "pain_timing", after: "pain", why: "Because your pain is strong",
+    when: (a) => strongPain(a) || concern(a, "pain"),
+    q: "When does the pain usually start?",
+    options: [["before", "A day or two before bleeding starts"], ["first", "With the first day or two of bleeding"], ["throughout", "It lasts the whole period"], ["between", "I also get it between periods"]],
+  },
+  { ...profileQ("pain_where"), after: "pain", why: "Because your pain is strong", when: (a) => strongPain(a) || concern(a, "pain") },
+  {
+    key: "pain_trend", after: "pain", why: "Because your pain is strong",
+    when: (a) => strongPain(a) || concern(a, "pain"),
+    q: "Has the pain changed over the years?",
+    options: [["same", "It has been about the same since my first periods"], ["worse", "It is getting worse with time"], ["new", "It started in the last year or two"], ["unsure", "Not sure"]],
+  },
+  { ...profileQ("heavy_signs"), after: "pad_change", why: "Because your flow sounds heavy", when: (a) => heavyAns(a) || concern(a, "heavy") },
+  {
+    key: "spotting_freq", after: "spotting", why: "Because you mentioned spotting",
+    when: (a) => ["between", "after_sex", "both"].includes(String(a.spotting)),
+    q: "How often has this happened?",
+    options: [["once", "Once"], ["few", "A few times"], ["most", "Most months"]],
+  },
+  {
+    key: "hair_onset", after: "body_signs", why: "Because you mentioned hair changes",
+    when: (a) => concern(a, "hair") || has(a, "body_signs", "hair_growth") || has(a, "body_signs", "hair_thinning"),
+    q: "When did you first notice the hair changes?",
+    options: [["teens", "Since my teens"], ["gradual", "Slowly, over the last few years"], ["sudden", "Quite suddenly, in the last year"]],
+  },
+  {
+    key: "mood_timing", after: "body_signs", why: "Because you mentioned mood swings",
+    when: (a) => concern(a, "mood"),
+    q: "When do the mood changes usually hit?",
+    options: [["before", "The week or so before my period, then they lift"], ["during", "During my period"], ["all", "Most of the month"], ["unsure", "I have not noticed a pattern"]],
+  },
+  { ...profileQ("pms_impact"), after: "body_signs", why: "Because you mentioned mood swings", when: (a) => concern(a, "mood") },
+  {
+    key: "weight_change", after: "body_signs", why: "Because you mentioned weight",
+    when: (a) => concern(a, "weight") || has(a, "body_signs", "weight"),
+    q: "What has your weight done in the last 6 months?",
+    options: [["gain_fast", "Gone up by 5 kg or more"], ["gain_slow", "Crept up slowly"], ["loss", "Dropped without my trying"], ["updown", "Up and down"], ["same", "About the same"]],
+  },
+  {
+    key: "ttc_duration", after: "contraception", why: "Because you are planning a pregnancy",
+    when: (a) => concern(a, "ttc"),
+    q: "How long have you been trying to conceive?",
+    options: [["not_yet", "Not started yet"], ["lt6", "Less than 6 months"], ["6_12", "6 to 12 months"], ["gt12", "More than a year"]],
+  },
+];
+
+export const FOLLOW_UP_QUESTIONS: readonly Question[] = FOLLOW_UPS;
+
+/** The sign-up question list for this person: the core questions, each followed by any follow-ups her answers call for. */
+export function buildQuiz(a: Answers, knowsCycleLength: boolean): Question[] {
+  const out: Question[] = [];
+  for (const q of QUICK_QUESTIONS) {
+    if (q.key === "cycle_length" && knowsCycleLength) continue;
+    out.push(q);
+    for (const f of FOLLOW_UPS) if (f.after === q.key && f.when(a)) out.push(f);
+  }
+  return out;
+}
+
+export interface Insight { title: string; text: string; tone: "good" | "note" }
+
+/** Plain-language observations for the summary, the way a doctor would reflect a history back. Not a diagnosis. */
+export function insights(a: Answers, cycle: { allUsual: boolean; cycles: number }): Insight[] {
+  const out: Insight[] = [];
+  if (a.acne_where === "jaw" || a.acne_timing === "before")
+    out.push({ tone: "note", title: "Your acne follows a hormonal pattern", text: `Pimples ${[a.acne_where === "jaw" && "along the jawline and chin", a.acne_timing === "before" && "that flare in the week before your period"].filter(Boolean).join(" ")} are the kind doctors link to hormones rather than skincare alone. That usually means they can be treated from the inside too.` });
+  if (a.pain_trend === "worse" || a.pain_trend === "new" || a.pain_timing === "throughout" || a.pain_timing === "between")
+    out.push({ tone: "note", title: "This is more than ordinary cramps", text: "Pain that is getting worse over the years, started recently, or lasts well beyond the first two days is a pattern gynaecologists take seriously. They usually check for conditions such as endometriosis or adenomyosis." });
+  else if (a.pain_trend === "same" && (a.pain_timing === "first" || a.pain_timing === "before"))
+    out.push({ tone: "good", title: "Your pain has the common pattern", text: "Pain that has been the same since your first periods and peaks in the first day or two is the most common kind. It is treatable: anti-inflammatory painkillers work best when started at the first sign, not once the pain has built up." });
+  const ch = list(a.recent_changes);
+  if (ch.includes("stress") || ch.includes("weight_loss") || ch.includes("weight_gain") || ch.includes("exercise") || ch.includes("sleep")) {
+    const what = [ch.includes("stress") && "stress", (ch.includes("weight_loss") || ch.includes("weight_gain")) && "a change in weight", ch.includes("exercise") && "more exercise", ch.includes("sleep") && "disturbed sleep"].filter(Boolean).join(", ");
+    out.push({ tone: "note", title: "There may be a trigger", text: `Your cycles changed around the time of ${what}. The brain signals that run the cycle are sensitive to exactly these things, and periods often settle once they do. Tracking will show whether that happens.` });
+  }
+  if (a.mood_timing === "before")
+    out.push({ tone: "note", title: "Your mood follows your cycle", text: "Mood changes that arrive in the week before your period and lift once bleeding starts are the classic premenstrual pattern. Logging your mood daily for two cycles is how doctors confirm it, and Ova Cure will show you the pattern." });
+  else if (a.mood_timing === "all")
+    out.push({ tone: "note", title: "This may not be your cycle", text: "Low or unsteady mood through most of the month is less likely to be caused by your cycle. It deserves attention in its own right, and a doctor can help with that too." });
+  if (a.weight_change === "loss" || (a.weight_change === "gain_fast" && irregularAns(a)))
+    out.push({ tone: "note", title: "Worth a thyroid check", text: "A clear change in weight together with cycle changes is a combination doctors usually investigate with a simple blood test for thyroid and other hormones." });
+  if (a.hair_onset === "sudden")
+    out.push({ tone: "note", title: "Sudden hair changes should be checked soon", text: "Hair changes that came on quickly are looked at sooner than slow ones, usually with a hormone blood test." });
+  if (a.ttc_duration === "gt12")
+    out.push({ tone: "note", title: "Time for a fertility check", text: "After a year of trying (six months if you are over 35), doctors recommend a check-up for both partners. It is a routine first step, not bad news." });
+  if (a.spotting_freq === "most")
+    out.push({ tone: "note", title: "Regular spotting needs a look", text: "Bleeding between periods that happens most months should be examined, even when it is light." });
+  if (cycle.allUsual && cycle.cycles >= 1 && !out.some((i) => i.tone === "note"))
+    out.push({ tone: "good", title: "Your cycle looks healthy", text: "Your cycle length, bleeding days and regularity are all inside the range gynaecologists consider usual." });
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 // Helpers

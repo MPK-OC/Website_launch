@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { AdminGuard } from "@/components/AdminGuard";
-import { PROFILE_SECTIONS, QUEST_QUESTIONS, QUICK_QUESTIONS } from "@/lib/questionnaire";
+import { FOLLOW_UP_QUESTIONS, PROFILE_SECTIONS, QUEST_QUESTIONS, QUICK_QUESTIONS } from "@/lib/questionnaire";
 import { Card, PageHeader, Spinner, Stat } from "@/components/ui";
 
 interface Metrics {
@@ -78,7 +78,8 @@ function Overview() {
 }
 
 interface PStats { profiles: number; full_profiles: number; answers: Record<string, Record<string, number>> }
-const ALL_QUESTIONS = [...QUEST_QUESTIONS, ...QUICK_QUESTIONS, ...PROFILE_SECTIONS.flatMap((s) => s.questions)].filter((q) => q.options);
+const ALL_QUESTIONS = [...QUEST_QUESTIONS, ...QUICK_QUESTIONS, ...FOLLOW_UP_QUESTIONS, ...PROFILE_SECTIONS.flatMap((s) => s.questions)]
+  .filter((q, i, all) => q.options && all.findIndex((x) => x.key === q.key) === i);
 
 /** Anonymous totals from the health questionnaire (via admin_profile_stats(); no individual answers). */
 function ProfileStats() {

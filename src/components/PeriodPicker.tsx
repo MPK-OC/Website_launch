@@ -40,12 +40,12 @@ export function MonthGrid({ year, month, state, onPick }: {
           return (
             <button key={d} type="button" disabled={s.disabled} onClick={() => onPick?.(d)}
               aria-label={fmtDate(d, { weekday: "long", day: "numeric", month: "long" })} aria-pressed={s.selected}
-              className={cx("relative grid aspect-square place-items-center text-base font-semibold transition-colors duration-75",
+              className={cx("relative grid aspect-square place-items-center !rounded-full text-[15px] font-medium transition-colors",
                 s.tone ? TONE[s.tone] : "bg-white text-ova-900",
                 !s.disabled && !s.tone && "hover:bg-ova-100",
                 s.disabled && "cursor-not-allowed !bg-transparent text-slate-300",
-                s.today && "shadow-[inset_0_0_0_3px_var(--color-ova-900)]",
-                s.selected && "anim-pop z-10 outline-3 outline-ova-900")}>
+                s.today && "shadow-[inset_0_0_0_2px_var(--color-ova-600)]",
+                s.selected && "anim-pop z-10 outline-2 outline-offset-1 outline-ova-900")}>
               {Number(d.slice(8))}
               {s.dot && <span className="absolute bottom-1 size-1.5 bg-ova-700" />}
             </button>
@@ -83,7 +83,7 @@ export function MonthNav({ ym, setYm, months = 7, latest }: {
       </div>
       <div className="flex items-center justify-between">
         <button type="button" onClick={() => move(-1)} className="p-2 text-ova-800 hover:bg-ova-100" aria-label="Previous month"><Glyph name="left" /></button>
-        <p className="font-display text-xs uppercase text-ova-900">{MONTHS[ym.m]} {ym.y}</p>
+        <p className="font-display text-base uppercase text-ova-900">{MONTHS[ym.m]} {ym.y}</p>
         <button type="button" onClick={() => move(1)} disabled={atEnd} className="p-2 text-ova-800 hover:bg-ova-100 disabled:opacity-25" aria-label="Next month"><Glyph name="right" /></button>
       </div>
     </div>
@@ -105,15 +105,19 @@ export function PeriodEntry({ value, onChange, others = [], minDate, maxDate, hi
     return Math.max(1, Math.min(15, next ? diffDays(start, next.start) : 15));
   };
 
-  // First tap = first day. After that, a tap on a later day (within 2 weeks) sets the last day.
-  const [repick, setRepick] = useState(false);
+  // Two things to set: the first day and the last day. `setting` says which one the next tap changes.
+  // It starts on the first day, moves to the last day once that is picked, and the two chips switch it back.
+  const [setting, setSetting] = useState<"start" | "end">(value ? "end" : "start");
   function pick(d: string) {
     if (blocked(d)) return; // a day of another period
-    if (value && !repick && d > value.start && diffDays(value.start, d) < maxLenFor(value.start)) {
+    if (value && setting === "end" && d >= value.start && diffDays(value.start, d) < maxLenFor(value.start)) {
       return onChange({ ...value, len: diffDays(value.start, d) + 1 });
     }
-    setRepick(false);
-    const len = Math.min(value?.len ?? 5, maxLenFor(d));
+    // New first day. Keep the last day where it was if that still makes sense; otherwise keep the length.
+    const end = value ? periodEnd(value) : null;
+    const keepEnd = value && setting === "start" && end && d <= end && diffDays(d, end) < maxLenFor(d);
+    const len = keepEnd ? diffDays(d, end) + 1 : Math.min(value?.len ?? 5, maxLenFor(d));
+    setSetting("end");
     onChange({ start: d, len });
   }
   function setLen(n: number) {
@@ -135,6 +139,22 @@ export function PeriodEntry({ value, onChange, others = [], minDate, maxDate, hi
   return (
     <div className="space-y-4">
       <MonthNav ym={ym} setYm={setYm} latest={today} />
+      {value && (
+        <div>
+          <div className="grid grid-cols-2 gap-2">
+            {([["start", "First day", fmtDate(value.start)], ["end", "Last day", periodEnd(value) >= today ? "Still going" : fmtDate(periodEnd(value))]] as const).map(([k, label, date]) => (
+              <button key={k} type="button" onClick={() => setSetting(k)} aria-pressed={setting === k}
+                className={cx("flex items-center justify-between gap-2 px-4 py-2.5 text-left px-frame", setting === k ? "bg-ova-900 text-white [--px-ink:var(--color-ova-900)]" : "bg-white text-ova-900 hover:bg-ova-50")}>
+                <span>
+                  <span className={cx("block text-[11px] font-semibold uppercase tracking-[0.14em]", setting === k ? "text-white/70" : "text-ova-900/55")}>{label}</span>
+                  <span className="block text-base font-semibold">{date}</span>
+                </span>
+                <span className={cx("text-xs font-semibold", setting === k ? "text-blush-300" : "text-ova-600 underline")}>{setting === k ? "Tap a date" : "Change"}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <MonthGrid year={ym.y} month={ym.m} state={state} onPick={pick} />
       {hint && !value && (
         <p className="flex items-center gap-2 text-sm text-slate-600">
@@ -148,7 +168,7 @@ export function PeriodEntry({ value, onChange, others = [], minDate, maxDate, hi
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={() => setLen(value.len - 1)} aria-label="One day less"
               className="grid size-10 place-items-center bg-white text-ova-900 px-btn [--px-drop:var(--color-ova-300)]"><Glyph name="minus" /></button>
-            <span className="min-w-24 text-center font-display text-sm text-ova-900">{value.len} {value.len === 1 ? "day" : "days"}</span>
+            <span className="min-w-24 text-center font-display text-xl text-ova-900">{value.len} {value.len === 1 ? "day" : "days"}</span>
             <button type="button" onClick={() => setLen(value.len + 1)} aria-label="One day more"
               className="grid size-10 place-items-center bg-white text-ova-900 px-btn [--px-drop:var(--color-ova-300)]"><Glyph name="plus" /></button>
             <div className="flex flex-wrap gap-1">
@@ -163,7 +183,7 @@ export function PeriodEntry({ value, onChange, others = [], minDate, maxDate, hi
             {ongoing && <span className="ml-2 bg-blush-500 px-1.5 py-0.5 text-xs font-bold uppercase text-white">Ongoing</span>}
           </p>
           <p className="text-sm text-slate-600">
-            {repick ? "Now tap the right first day on the calendar." : <>Or just tap the last day on the calendar. <button type="button" onClick={() => setRepick(true)} className="font-bold text-ova-700 underline">Wrong first day?</button></>}
+            {setting === "start" ? "Now tap the correct first day on the calendar." : "Or tap the last day on the calendar. Picked the wrong first day? Tap “First day” above and choose again."}
           </p>
         </div>
       )}
@@ -173,12 +193,12 @@ export function PeriodEntry({ value, onChange, others = [], minDate, maxDate, hi
 
 const CHEERS = [
   "",
-  "Nice. One more and we know your cycle length.",
-  "Cycle unlocked! Add one more for sharper predictions.",
-  "2 cycles in. Predictions just got way better.",
-  "3 cycles. Now we can spot your pattern.",
-  "4 cycles. You're basically a pro at this.",
-  "Max level! 5 cycles = the best start possible.",
+  "Good. One more and we know your cycle length.",
+  "That gives us your cycle length. One more makes predictions sharper.",
+  "Two full cycles. Predictions are now based on your own pattern.",
+  "Three cycles. Enough to see how regular you are.",
+  "Four cycles. This is the history a doctor likes to see.",
+  "Five cycles. That is the best possible start.",
 ];
 
 /** Guided flow for sign-up: last period → the one before → … up to `max` (about 6 months). Every step is optional. */
@@ -238,17 +258,17 @@ export function GuidedPeriods({ value, onChange, onDone, today, count = 3, max =
                 i === idx ? "bg-ova-900 text-white" : p ? "bg-blush-100 text-ova-900" : "bg-dither [--dither-a:var(--color-ova-100)] text-slate-500",
                 !reachable && "opacity-50")}>
               <span className="block font-bold uppercase">Period {i + 1}</span>
-              <span className="block">{p ? `${fmtDate(p.start)} · ${p.len}d` : i === 0 ? "Latest" : i >= count ? "Bonus" : "Earlier"}</span>
+              <span className="block">{p ? `${fmtDate(p.start)} · ${p.len}d` : i === 0 ? "Latest" : i >= count ? "Optional" : "Earlier"}</span>
             </button>
           );
         })}
       </div>
 
       <div>
-        <h2 className="font-display text-sm leading-relaxed text-ova-900 sm:text-base">
+        <h2 className="font-display text-xl leading-tight text-ova-900 sm:text-2xl">
           {titles[idx] ?? <>Going further back: <span className="text-blush-500">period {idx + 1}</span>?</>}
         </h2>
-        <p className="mt-2 text-base text-slate-600">{subs[idx] ?? "Bonus round. Up to 6 months makes your profile much stronger."}</p>
+        <p className="mt-2 text-base text-slate-600">{subs[idx] ?? "Optional. Up to 6 months of history makes your profile much stronger."}</p>
       </div>
 
       <PeriodEntry key={`entry-${idx}`} value={current} onChange={setCurrent} today={today}
@@ -259,8 +279,7 @@ export function GuidedPeriods({ value, onChange, onDone, today, count = 3, max =
       {value.length > 0 && (
         <div key={`cheer-${value.length}`} className="anim-rise bg-ova-50 p-3">
           <p className="text-sm font-bold text-ova-900">
-            <span className="mr-2 bg-ova-900 px-1.5 py-0.5 font-display text-[9px] text-white">+{value.length * 50} XP</span>
-            {CHEERS[Math.min(value.length, CHEERS.length - 1)]}
+                        {CHEERS[Math.min(value.length, CHEERS.length - 1)]}
           </p>
           {gaps.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-bold text-ova-900">

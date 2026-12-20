@@ -65,7 +65,7 @@ function LoginForm() {
     <div className="w-full max-w-md bg-white p-8 px-card">
       <div className="mb-6 text-center">
         <Logo tile size="md" />
-        <h1 className="mt-6 font-display text-base leading-relaxed text-ova-900">{step === "enter" ? "Welcome!" : "Enter the code"}</h1>
+        <h1 className="mt-6 font-display text-2xl leading-tight text-ova-900">{step === "enter" ? "Welcome!" : "Enter the code"}</h1>
         <p className="mt-2 text-base text-slate-600">
           {step === "enter"
             ? "Sign in or create an account with a one-time code."
@@ -107,7 +107,7 @@ function LoginForm() {
         <form onSubmit={verify} className="space-y-4">
           {/* Supabase cloud projects can be set to 6–10 digit codes, so don't hard-code 6. Pasting "123 456" also works. */}
           <Input inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={10} placeholder="Enter code" value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))} className="text-center font-display text-lg tracking-[0.3em]" />
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))} className="text-center font-display text-2xl tracking-[0.3em]" />
           {error && <Alert tone="urgent">{error}</Alert>}
           <Button type="submit" loading={busy} disabled={code.length < 6} className="w-full">Verify & continue</Button>
           <button type="button" disabled={cooldown > 0 || busy} onClick={() => send()}

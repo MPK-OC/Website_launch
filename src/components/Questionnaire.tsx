@@ -29,7 +29,7 @@ export function OptionList({ question, value, onChange }: { question: Question; 
             onClick={() => onChange(question.multi ? toggleMulti(value, v) : v)}
             className={cx("flex w-full items-center gap-3 px-4 py-3 text-left text-base px-frame",
               on ? "bg-ova-600 text-white [--px-ink:var(--color-ova-900)]" : "bg-white text-ova-900 [--px-ink:var(--color-ova-200)] hover:bg-ova-50 hover:[--px-ink:var(--color-ova-500)]")}>
-            <span className={cx("grid size-5 shrink-0 place-items-center", on ? "bg-white text-ova-700" : "bg-ova-100")}>
+            <span className={cx("grid size-5 shrink-0 place-items-center", !question.multi && "!rounded-full", on ? "bg-white text-ova-700" : "bg-ova-100")}>
               {on && <Glyph name="check" className="h-2.5 w-3" />}
             </span>
             {label}
@@ -41,7 +41,7 @@ export function OptionList({ question, value, onChange }: { question: Question; 
 }
 
 /** One question per screen. Single-choice answers move on by themselves. */
-export function QuickQuiz({ questions, answers, setAnswer, onDone, finishLabel = "See my cycle card" }: {
+export function QuickQuiz({ questions, answers, setAnswer, onDone, finishLabel = "See my summary" }: {
   questions: readonly Question[]; answers: Answers; setAnswer: (k: string, v: Answer) => void; onDone: () => void; finishLabel?: string;
 }) {
   const [i, setI] = useState(0);
@@ -62,9 +62,10 @@ export function QuickQuiz({ questions, answers, setAnswer, onDone, finishLabel =
     <div className="space-y-5">
       <div className="flex items-center gap-3">
         <PixelProgress value={i + 1} total={questions.length} className="flex-1" />
-        <span className="text-sm font-bold text-ova-700">{i + 1}/{questions.length}</span>
+        <span className="text-sm font-medium text-slate-500">{i + 1} of {questions.length}</span>
       </div>
-      <div key={q.key} className="anim-pop">
+      <div key={q.key} className="anim-rise">
+        {q.why && <p className="mb-3 inline-block !rounded-full bg-blush-50 px-3 py-1 text-sm font-medium text-blush-700">{q.why}</p>}
         <h2 className="text-xl font-bold leading-snug text-ova-900 sm:text-2xl">{q.q}</h2>
         {q.help && <p className="mt-2 text-base text-slate-600">{q.help}</p>}
       </div>

@@ -23,7 +23,7 @@ export function TapDemo() {
   return (
     <div className="bg-white p-5 px-card">
       <div className="mb-3 flex items-center justify-between">
-        <p className="font-display text-[10px] uppercase text-ova-900">Try it</p>
+        <p className="font-display text-xs uppercase text-ova-900">Try it</p>
         <p className="text-sm font-bold uppercase text-blush-500">Tap a day ↓</p>
       </div>
       <div className="grid grid-cols-7 gap-1 pb-1 text-center text-xs font-bold text-slate-400">

@@ -1,41 +1,43 @@
 import Link from "next/link";
+import type { CSSProperties, ReactNode } from "react";
+import { ArrowRight, Plus } from "lucide-react";
 import { Logo } from "@/components/Logo";
-import { Art, Glyph, PixelIcon, PixelRing, type IconName } from "@/components/pixel";
-import { Marquee, Sticker } from "@/components/fx";
-import { TapDemo } from "@/components/TapDemo";
+import { CareRings, ChapterNav, OrbIntro, Preloader, Reveal, SpinBadge, TryIt } from "@/components/landing";
 import { WaitlistForm } from "@/components/Waitlist";
 
 // Landing page. Focus for now: period tracking + online gynaecologist. Everything else is "coming soon".
 
-const btn = "inline-flex items-center justify-center gap-2 px-5 py-3 text-base font-bold uppercase tracking-wider px-btn";
-const btnPrimary = `${btn} bg-ova-600 text-white hover:bg-ova-700 [--px-drop:var(--color-ova-900)]`;
-const btnSecondary = `${btn} bg-white text-ova-800 hover:bg-ova-50 [--px-drop:var(--color-ova-300)]`;
+const orb = (o1: string, o2: string, o3: string) => ({ "--o1": o1, "--o2": o2, "--o3": o3 }) as CSSProperties;
 
-const STEPS = [
-  { lvl: "1", title: "Tap your last 3 periods", text: "No typing dates. Tap the first day, tap the last day, done. Add up to 6 months if you remember. Don't? Skip it." },
-  { lvl: "2", title: "Answer 8 quick questions", text: "Flow, pain, skin, mood: about two minutes, based on what gynaecologists ask. Skip anything you like." },
-  { lvl: "3", title: "Get your cycle card", text: "Your real cycle length, next period, fertile days, and anything that's worth showing a doctor." },
+const PHASES = [
+  { n: "01", name: "Menstrual", days: "Days 1 to 5", tint: orb("#ffe3ec", "#f47fa9", "#b83268"), sky: "from-[#fbe4ec] to-[#f3bfd2]",
+    text: "Hormones are at their lowest. Lower energy and cramps are common, and rest is not laziness." },
+  { n: "02", name: "Follicular", days: "Days 6 to 12", tint: orb("#f3eaff", "#b68cf0", "#6a3fb0"), sky: "from-[#efe6fb] to-[#d5c0f2]",
+    text: "Oestrogen climbs. Most women feel lighter, sharper and more social. Skin is usually at its clearest." },
+  { n: "03", name: "Ovulation", days: "Around day 14", tint: orb("#fff6d6", "#ffc46b", "#e2783c"), sky: "from-[#fdf0d8] to-[#f8cfa6]",
+    text: "An egg is released. Energy peaks, and this is the fertile window if you are trying to conceive." },
+  { n: "04", name: "Luteal", days: "Days 15 to 28", tint: orb("#f6dcf0", "#c274c0", "#6b2d7a"), sky: "from-[#f1dcee] to-[#d9b0d8]",
+    text: "Progesterone takes over. Bloating, breakouts, cravings and mood dips tend to show up in the last week." },
 ];
 
-const TRACKER_POINTS: { icon: IconName; title: string; text: string }[] = [
-  { icon: "calendar", title: "Next period & fertile days", text: "Predictions use your own cycles, and get sharper with every period you add." },
-  { icon: "drop", title: "10-second daily log", text: "Flow, cramps, mood, sleep and energy, in a few taps." },
-  { icon: "bell", title: "Early warnings", text: "Very short or long cycles, heavy or long bleeding, a late period: we tell you when it's worth seeing a doctor." },
-  { icon: "records", title: "Doctor-ready report", text: "One page with your recent cycles and symptoms, ready for any appointment." },
+const CARE = [
+  ["Gynaecologists only", "Every doctor's registration is checked with the medical council before they see a single patient."],
+  ["From your room", "Video, audio or chat. No waiting room, no travelling across the city."],
+  ["A woman doctor, if you prefer", "Just ask for one when you book."],
+  ["She already knows your cycle", "Your cycle summary goes to the doctor only if you say yes, so the first ten minutes aren't spent remembering dates."],
+  ["Prescription, saved", "Your e-prescription stays in your health records for the next visit."],
 ];
 
-const CONSULT_POINTS = [
-  "Gynaecologists only, with registration checked with the medical council",
-  "Video, audio or chat, from home",
-  "Ask for a woman doctor",
-  "Your cycle summary goes to the doctor only if you say yes",
-  "E-prescription saved in your health records",
+const SOON = [
+  ["PCOS / PCOD care", "Doctor-led 3 and 6 month plans with Indian diet and home workouts."],
+  ["Pregnancy planning", "Fertile-window mode, ovulation test log and a preconception checklist."],
+  ["Menopause care", "Hot flushes, sleep and mood tracking with a score to share with your doctor."],
 ];
 
-const SOON: { icon: IconName; title: string; text: string }[] = [
-  { icon: "leaf", title: "PCOS / PCOD care", text: "Doctor-led 3 and 6 month plans with Indian diet and home workouts." },
-  { icon: "sprout", title: "Pregnancy planning", text: "Fertile-window mode, ovulation test log and a preconception checklist." },
-  { icon: "flower", title: "Menopause care", text: "Hot flushes, sleep and mood tracking with a score to share with your doctor." },
+const PRIVACY = [
+  ["Only you", "Nobody else sees your cycle data. Not other users, not advertisers."],
+  ["Your yes, every time", "A doctor sees your summary only for a consultation you booked, and only if you agree."],
+  ["Leave with everything", "Download all your data or delete your account whenever you want."],
 ];
 
 const FAQ = [
@@ -46,287 +48,193 @@ const FAQ = [
   ["Can I talk to a woman gynaecologist?", "Yes. You can ask for a woman doctor when you book."],
 ];
 
-function Section({ id, eyebrow, title, children, className }: { id?: string; eyebrow: string; title: React.ReactNode; children: React.ReactNode; className?: string }) {
+const Eyebrow = ({ children, className = "text-blush-500" }: { children: ReactNode; className?: string }) => (
+  <p className={`text-xs font-semibold uppercase tracking-[0.22em] ${className}`}>{children}</p>
+);
+
+function PillLink({ href, children, dark }: { href: string; children: ReactNode; dark?: boolean }) {
   return (
-    <section id={id} className={`scroll-mt-20 px-4 py-16 sm:py-20 ${className ?? ""}`}>
-      <div className="mx-auto max-w-6xl">
-        <p className="text-sm font-bold uppercase tracking-[0.2em] text-blush-500">{eyebrow}</p>
-        <h2 className="mt-3 max-w-3xl font-display text-lg leading-relaxed text-ova-900 sm:text-2xl sm:leading-relaxed">{title}</h2>
-        <div className="mt-10">{children}</div>
-      </div>
-    </section>
+    <Link href={href} className="group inline-flex items-center">
+      <span className={`whitespace-nowrap !rounded-full px-5 py-3 text-sm font-semibold ${dark ? "bg-ova-900 text-white" : "bg-white text-ova-900 shadow-[0_0_0_1px_rgb(47_26_75/0.1)]"}`}>{children}</span>
+      <span className="-ml-1 grid size-11 place-items-center !rounded-full bg-blush-500 text-white transition-transform group-hover:translate-x-1"><ArrowRight className="size-4" /></span>
+    </Link>
   );
 }
 
-const Divider = ({ from = "transparent", to = "var(--color-ova-100)" }: { from?: string; to?: string }) => (
-  <div aria-hidden className="h-3 bg-dither" style={{ ["--dither-a" as string]: to, ["--dither-b" as string]: from }} />
-);
-
-export default function Landing() {
+export default function Home() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <Marquee className="bg-ova-900 py-2 text-sm font-bold uppercase tracking-widest text-blush-100"
-        items={["★ Beta: free for our first users", "no ads, ever", "♥ built for Indian women", "your data = yours", "real gynaecologists, not bots"]} />
-      <p className="sr-only">Beta: free while we test with our first users.</p>
+    <div className="bg-[#f6efe9] text-ova-900">
+      <Preloader />
+      <ChapterNav />
+      <main>
+        <OrbIntro />
 
-      <header className="sticky top-0 z-30 border-b-[3px] border-ova-900 bg-cream/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <Logo />
-          <nav className="hidden items-center gap-6 text-base font-bold uppercase tracking-wide text-ova-800 md:flex">
-            <a href="#tracker" className="hover:text-blush-500">Tracker</a>
-            <a href="#consult" className="hover:text-blush-500">Consult</a>
-            <a href="#soon" className="hover:text-blush-500">Coming soon</a>
-            <a href="#doctors" className="hover:text-blush-500">For doctors</a>
-          </nav>
-          <div className="flex items-center gap-4">
-            <Link href="/login" className="hidden text-base font-bold uppercase text-ova-800 hover:text-blush-500 sm:inline">Sign in</Link>
-            <Link href="/login" className={`${btnPrimary} px-4 py-2 text-sm`}>Start <Glyph name="play" /></Link>
-          </div>
-        </div>
-      </header>
-
-      <main className="flex-1">
-        {/* ---------------- HERO ---------------- */}
-        <section className="px-4 pt-12 pb-16 sm:pt-16 sm:pb-24">
-          <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1.15fr_1fr]">
-            <div>
-              <p className="inline-flex items-center gap-2 bg-blush-100 px-3 py-1 text-sm font-bold uppercase tracking-wider text-blush-700">
-                <Art name="drop" scale={2} /> Period tracker + online gynaecologist
-              </p>
-              <h1 className="hover-glitch mt-6 font-display text-[22px] leading-[1.6] text-ova-900 sm:text-4xl sm:leading-[1.45]">
-                Know your cycle.<br />
-                <span className="text-blush-500">Talk to a gynae.</span><span className="anim-blink text-ova-600">_</span>
-              </h1>
-              <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-700 sm:text-xl">
-                No more &quot;wait, when was my last period?&quot; Tap in your last 3 periods in under a minute. Ova Cure predicts the
-                next one, flags anything unusual early, and gets you a verified gynaecologist on your phone.
-              </p>
-              <div className="mt-9 flex flex-wrap gap-5">
-                <Link href="/login" className={btnPrimary}>Start tracking: free <Glyph name="play" /></Link>
-                <Link href="/login?next=/consult" className={btnSecondary}>Talk to a gynae</Link>
-              </div>
-              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-base text-slate-600">
-                {["No ads", "Your data is never sold", "Delete everything in one tap"].map((x) => (
-                  <li key={x} className="flex items-center gap-2"><Glyph name="check" className="text-mint-500" />{x}</li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Pixel phone */}
-            <div className="relative mx-auto w-full max-w-[320px]">
-              <Sticker tilt={-8} className="absolute -left-4 -top-5 z-20 bg-sun-300 text-ova-900 [--px-ink:var(--color-ova-900)]">No judgement zone</Sticker>
-              <Sticker tilt={6} className="absolute -bottom-4 -right-3 z-20 bg-blush-500 text-white [--px-ink:var(--color-ova-900)]">Free in beta</Sticker>
-              <Art name="heart" scale={4} className="anim-bob absolute -left-10 top-10 z-10 hidden sm:block" />
-              <Art name="sparkle" scale={4} className="anim-bob-slow absolute -right-6 -top-4 z-10" />
-              <Art name="drop" scale={3} className="anim-bob-slow absolute -right-10 top-1/2 z-10 hidden sm:block" />
-              <Art name="moon" scale={3} className="anim-bob absolute -bottom-6 -left-6 z-10" />
-              <div className="bg-ova-900 p-3 px-card [--px-drop:var(--color-blush-300)]">
-                <div className="mx-auto mb-2 h-1.5 w-14 bg-ova-700" />
-                <div className="scanlines bg-cream p-4">
-                  <div className="flex items-center justify-between">
-                    <Logo size="sm" href={null} />
-                    <PixelIcon name="bell" className="text-ova-700" />
-                  </div>
-                  <PixelRing cycle={28} period={5} today={19} className="mx-auto mt-4 w-52">
-                    <div>
-                      <p className="text-[11px] font-bold uppercase text-slate-500">Next period</p>
-                      <p className="font-display text-sm leading-relaxed text-ova-900">9 days</p>
-                      <p className="text-[11px] font-bold uppercase text-sun-500">Day 19 · luteal</p>
-                    </div>
-                  </PixelRing>
-                  <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
-                    <div className="bg-mint-100 p-2"><p className="text-xs text-slate-500">Fertile days</p><p className="font-bold text-mint-500">Ended</p></div>
-                    <div className="bg-ova-100 p-2"><p className="text-xs text-slate-500">Today</p><p className="font-bold text-ova-700">Cramps · calm</p></div>
-                  </div>
-                  <div className="mt-2 bg-blush-50 p-2 text-sm text-blush-700">Cravings rising? Nuts &amp; dark chocolate help.</div>
-                  <div className="mt-3 flex items-center justify-center gap-2 bg-ova-600 p-2.5 text-sm font-bold uppercase text-white">
-                    <PixelIcon name="consult" /> Talk to a gynae
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <Divider />
-        {/* ---------------- HOW IT WORKS ---------------- */}
-        <Section id="how" eyebrow="How it works" title="Set up in 3 minutes. No long forms." className="bg-ova-100">
-          <div className="grid gap-8 md:grid-cols-3">
-            {STEPS.map((s) => (
-              <div key={s.lvl} className="bg-white p-6 px-card">
-                <p className="inline-block bg-ova-900 px-2 py-1 font-display text-[10px] text-white">Level {s.lvl}</p>
-                <h3 className="mt-4 text-xl font-bold text-ova-900">{s.title}</h3>
-                <p className="mt-2 text-base leading-relaxed text-slate-600">{s.text}</p>
-              </div>
-            ))}
-          </div>
-        </Section>
-        <Divider from="var(--color-ova-100)" to="transparent" />
-
-        {/* ---------------- TRACKER ---------------- */}
-        <Section id="tracker" eyebrow="Period tracker" title={<>A calendar that <span className="text-blush-500">isn&apos;t a chore</span></>}>
-          <div className="grid items-start gap-12 lg:grid-cols-2">
-            <TapDemo />
-            <div className="space-y-6">
-              {TRACKER_POINTS.map((p) => (
-                <div key={p.title} className="flex gap-4">
-                  <span className="grid size-12 shrink-0 place-items-center bg-ova-100 text-ova-800"><PixelIcon name={p.icon} /></span>
-                  <div>
-                    <h3 className="text-lg font-bold text-ova-900">{p.title}</h3>
-                    <p className="mt-1 text-base leading-relaxed text-slate-600">{p.text}</p>
-                  </div>
-                </div>
-              ))}
-              <Link href="/login" className={btnPrimary}>Add my periods <Glyph name="play" /></Link>
-            </div>
-          </div>
-        </Section>
-
-        {/* ---------------- IS IT NORMAL ---------------- */}
-        <section className="bg-ova-900 px-4 py-16 text-white sm:py-20">
-          <div className="mx-auto max-w-6xl">
-            <p className="text-sm font-bold uppercase tracking-[0.2em] text-blush-300">Is my cycle normal?</p>
-            <h2 className="mt-3 max-w-3xl font-display text-lg leading-relaxed sm:text-2xl sm:leading-relaxed">What gynaecologists call &ldquo;usual&rdquo;</h2>
-            <div className="mt-10 grid gap-6 sm:grid-cols-3">
-              {[
-                ["24–38", "days", "from the first day of one period to the first day of the next"],
-                ["≤ 8", "days", "of bleeding"],
-                ["7–9", "days max", "difference between your shortest and longest cycle (depends on age)"],
-              ].map(([n, unit, text]) => (
-                <div key={text} className="bg-ova-800 p-6 px-frame [--px-ink:var(--color-ova-500)]">
-                  <p className="font-display text-2xl text-blush-300">{n}</p>
-                  <p className="mt-2 text-lg font-bold uppercase">{unit}</p>
-                  <p className="mt-1 text-base text-ova-100">{text}</p>
-                </div>
-              ))}
-            </div>
-            <p className="mt-8 max-w-2xl text-base text-ova-100">
-              Outside these ranges? It&apos;s common and often easy to treat, and worth a chat with a gynaecologist. Ova Cure checks your cycles against these numbers for you.
+        {/* ---------- Statement ---------- */}
+        <section className="grain relative overflow-hidden bg-[linear-gradient(180deg,#f6efe9_0%,#f7d5df_55%,#f0a7c0_100%)] px-5 py-28 sm:px-8 sm:py-40">
+          <Reveal className="mx-auto max-w-6xl">
+            <p className="font-serif text-[clamp(2.6rem,8.4vw,8rem)] leading-[0.98] text-ova-900">
+              A period tracker <span className="text-blush-500">—</span><br />
+              <em className="italic">that listens the way</em><br />
+              a <span className="uppercase tracking-tight">good doctor</span> <em className="italic text-blush-700">would*</em>
             </p>
-            <p className="mt-2 text-sm text-ova-300">Source: FIGO (International Federation of Gynecology and Obstetrics), 2018.</p>
+            <div className="mt-12 flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
+              <p className="max-w-md text-base leading-relaxed text-ova-900/75">
+                *It asks about your flow, pain, skin and mood, then follows up on what you say. And when something needs a real doctor, a gynaecologist is one tap away.
+              </p>
+              <SpinBadge text="Track · Understand · Talk to a doctor · " className="text-ova-900 max-sm:mx-auto" />
+            </div>
+          </Reveal>
+        </section>
+
+        {/* ---------- Your cycle: four phases ---------- */}
+        <section id="cycle" className="scroll-mt-16 px-5 py-24 sm:px-8 sm:py-32">
+          <div className="mx-auto max-w-6xl">
+            <Reveal className="grid gap-8 md:grid-cols-[1fr_22rem] md:items-end">
+              <h2 className="font-serif text-[clamp(3rem,11vw,10rem)] uppercase leading-[0.85] text-blush-500">
+                Four <span className="inline-flex -translate-y-[0.12em] items-center align-middle font-sans text-[0.11em] font-medium normal-case leading-snug tracking-normal text-ova-900">
+                  <span className="font-serif text-[6em] font-extralight leading-none text-blush-500">(</span>
+                  <span className="w-[11em] px-2 text-center">your body changes every week of the month</span>
+                  <span className="font-serif text-[6em] font-extralight leading-none text-blush-500">)</span>
+                </span><br />phases
+              </h2>
+              <div className="space-y-5 pb-3">
+                <p className="text-base leading-relaxed text-ova-900/75">
+                  Mood, energy, skin and appetite follow your hormones. Ova Cure shows you which phase you are in today and what is normal for it, so a bad day makes sense.
+                </p>
+                <PillLink href="/login" dark>See my phase today</PillLink>
+              </div>
+            </Reveal>
+
+            <div className="mt-16 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+              {PHASES.map((p, i) => (
+                <Reveal key={p.n} delay={i * 110} className={i % 2 ? "lg:mt-16" : ""}>
+                  <div className={`arch grain relative grid aspect-[3/4] place-items-center overflow-hidden bg-gradient-to-b ${p.sky}`}>
+                    <div className="orb orb-breathe aspect-square w-[46%]" style={{ ...p.tint, animationDelay: `${i * -1.7}s` }} />
+                    <span className="absolute bottom-4 left-5 font-serif text-sm text-ova-900/60">{p.n}</span>
+                  </div>
+                  <h3 className="mt-5 font-serif text-3xl"><em className="italic">{p.name}</em></h3>
+                  <p className="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-ova-900/50">{p.days}</p>
+                  <p className="mt-3 text-[15px] leading-relaxed text-ova-900/75">{p.text}</p>
+                </Reveal>
+              ))}
+            </div>
+            <p className="mt-10 text-sm text-ova-900/50">Day ranges are for a 28-day cycle. Yours are worked out from your own periods.</p>
           </div>
         </section>
 
-        {/* ---------------- CONSULT ---------------- */}
-        <Section id="consult" eyebrow="Online consultation" title={<>Talk to a gynae, <span className="text-blush-500">skip the waiting room</span></>}>
-          <div className="grid items-center gap-12 lg:grid-cols-2">
-            <div className="bg-white px-card">
-              <div className="flex items-center justify-between bg-ova-600 px-4 py-2 text-white">
-                <span className="font-display text-[10px]">Consult.exe</span>
-                <span className="flex gap-1.5"><span className="size-3 bg-white/40" /><span className="size-3 bg-white/40" /><span className="size-3 bg-blush-300" /></span>
-              </div>
-              <div className="grid grid-cols-2 gap-3 p-4">
-                <div className="grid place-items-center gap-2 bg-ova-100 py-5">
-                  <Art name="doctor" scale={6} label="Gynaecologist" />
-                  <span className="bg-white px-2 py-0.5 text-sm font-bold uppercase text-ova-800">Your gynae ✓</span>
-                </div>
-                <div className="grid place-items-center gap-2 bg-blush-100 py-5">
-                  <Art name="patient" scale={6} label="You" />
-                  <span className="bg-white px-2 py-0.5 text-sm font-bold uppercase text-ova-800">You</span>
-                </div>
-              </div>
-              <div className="space-y-3 px-4 pb-4 text-base">
-                <p className="ml-auto w-fit max-w-[80%] bg-blush-100 px-3 py-2 text-ova-900">My periods come 40+ days apart. Is that okay?</p>
-                <p className="w-fit max-w-[80%] bg-ova-100 px-3 py-2 text-ova-900">Let&apos;s look at your last 3 cycles together. I can see them here.</p>
-              </div>
-              <div className="flex justify-center gap-3 border-t-[3px] border-ova-100 p-3">
-                <span className="bg-ova-100 px-3 py-1.5 text-sm font-bold uppercase text-ova-800">Mic</span>
-                <span className="bg-ova-100 px-3 py-1.5 text-sm font-bold uppercase text-ova-800">Cam</span>
-                <span className="bg-rose-600 px-3 py-1.5 text-sm font-bold uppercase text-white">End</span>
-              </div>
+        {/* ---------- Try it ---------- */}
+        <section id="try" className="scroll-mt-16 bg-cream px-5 py-24 sm:px-8 sm:py-32">
+          <div className="mx-auto max-w-6xl">
+            <Reveal>
+              <Eyebrow>Try it, no sign-up</Eyebrow>
+              <h2 className="mt-4 max-w-3xl font-serif text-5xl leading-[1] sm:text-7xl">When did your last period <em className="italic text-blush-500">start?</em></h2>
+            </Reveal>
+            <Reveal className="mt-12"><TryIt /></Reveal>
+          </div>
+        </section>
+
+        {/* ---------- Care: consultation ---------- */}
+        <section id="care" className="grain relative scroll-mt-16 overflow-hidden bg-[linear-gradient(180deg,#2a1640_0%,#3d1d57_60%,#5a2a6c_100%)] px-5 py-24 text-white sm:px-8 sm:py-32">
+          <div className="orb pointer-events-none absolute -right-[18vmin] top-[12%] size-[56vmin] opacity-80" style={orb("#fff0c9", "#ff9dbd", "#c0447c")} />
+          <div className="relative mx-auto max-w-6xl">
+            <Reveal>
+              <Eyebrow className="text-blush-300">Care</Eyebrow>
+              <h2 className="mt-4 max-w-4xl font-serif text-5xl leading-[0.98] sm:text-8xl">Talk to a gynaecologist, <em className="italic text-blush-300">without the waiting room.</em></h2>
+            </Reveal>
+            <div className="mt-16 max-w-3xl">
+              {CARE.map(([t, d], i) => (
+                <Reveal key={t} delay={i * 60} className="grid gap-2 border-t border-white/15 py-6 sm:grid-cols-[3rem_1fr_1.3fr] sm:gap-6">
+                  <span className="font-serif text-lg text-blush-300">0{i + 1}</span>
+                  <h3 className="font-serif text-2xl sm:text-3xl">{t}</h3>
+                  <p className="text-[15px] leading-relaxed text-white/70">{d}</p>
+                </Reveal>
+              ))}
             </div>
-            <div>
-              <ul className="space-y-4">
-                {CONSULT_POINTS.map((x) => (
-                  <li key={x} className="flex items-start gap-3 text-lg text-ova-900">
-                    <Glyph name="check" className="mt-1.5 text-mint-500" />{x}
-                  </li>
+            <Reveal className="mt-12 flex flex-wrap items-center gap-6">
+              <PillLink href="/login?next=/consult">Book a consultation</PillLink>
+              <Link href="/login?next=/doctor" className="text-sm font-medium text-white/70 underline underline-offset-4 hover:text-white">Are you a gynaecologist? Join us</Link>
+            </Reveal>
+          </div>
+        </section>
+
+        {/* ---------- Coming soon + early access ---------- */}
+        <section id="early-access" className="grain relative scroll-mt-16 px-5 py-24 sm:px-8 sm:py-32">
+          <div className="relative mx-auto max-w-6xl">
+            <Reveal className="text-center">
+              <Eyebrow>Coming soon</Eyebrow>
+              <h2 className="mt-4 font-serif text-5xl leading-[1] sm:text-7xl">More care, <em className="italic text-blush-500">on its way.</em></h2>
+            </Reveal>
+            <Reveal className="mt-12"><CareRings className="mx-auto w-full max-w-[38rem]" /></Reveal>
+            <div className="mt-16 grid gap-14 lg:grid-cols-2">
+              <Reveal>
+                {SOON.map(([t, d], i) => (
+                  <div key={t} className="grid grid-cols-[3rem_1fr] border-t border-ova-900/15 py-5 last:border-b">
+                    <span className="font-serif text-lg text-blush-500">0{i + 1}</span>
+                    <div>
+                      <h3 className="font-serif text-2xl sm:text-3xl">{t}</h3>
+                      <p className="mt-1.5 text-[15px] leading-relaxed text-ova-900/70">{d}</p>
+                    </div>
+                  </div>
                 ))}
-              </ul>
-              <Link href="/login?next=/consult" className={`${btnPrimary} mt-9`}>Book a consultation <Glyph name="play" /></Link>
+              </Reveal>
+              <Reveal delay={120}>
+                <div className="bg-white p-6 px-card sm:p-8">
+                  <h3 className="font-serif text-3xl">Get early access</h3>
+                  <p className="mb-6 mt-2 text-[15px] text-slate-600">Tell us what you need. We&apos;ll write to you when it opens.</p>
+                  <WaitlistForm source="landing" />
+                </div>
+              </Reveal>
             </div>
-          </div>
-        </Section>
-
-        <Divider />
-        {/* ---------------- COMING SOON ---------------- */}
-        <Section id="soon" eyebrow="Coming soon" title="More levels unlocking soon" className="bg-ova-100">
-          <div className="grid gap-8 md:grid-cols-3">
-            {SOON.map((s) => (
-              <div key={s.title} className="relative bg-white p-6 px-card">
-                <span className="absolute right-4 top-4 flex items-center gap-1 bg-ova-900 px-2 py-1 text-xs font-bold uppercase text-white">
-                  <PixelIcon name="lock" className="size-3" /> Locked
-                </span>
-                <span className="grid size-14 place-items-center bg-ova-50 text-ova-900"><PixelIcon name={s.icon} className="size-9" /></span>
-                <h3 className="mt-4 text-xl font-bold text-ova-900">{s.title}</h3>
-                <p className="mt-2 text-base leading-relaxed text-slate-600">{s.text}</p>
-              </div>
-            ))}
-          </div>
-          <div id="early-access" className="mt-12 scroll-mt-24 grid gap-10 bg-white p-6 px-card sm:p-10 lg:grid-cols-[1fr_1.4fr]">
-            <div>
-              <h3 className="font-display text-base leading-relaxed text-ova-900">Get early access</h3>
-              <p className="mt-3 text-lg text-slate-600">Tell us what you need. Early sign-ups get in first, and your answers shape what we build.</p>
-              <Art name="ovum" scale={8} className="anim-bob-slow mt-8 hidden lg:block" />
-            </div>
-            <WaitlistForm source="landing" />
-          </div>
-        </Section>
-        <Divider from="var(--color-ova-100)" to="transparent" />
-
-        {/* ---------------- PRIVACY ---------------- */}
-        <Section eyebrow="Privacy" title="Your data stays yours">
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ["Encrypted", "Your data is encrypted when it's sent and when it's stored."],
-              ["Never sold", "No ads, and we don't sell or rent your data. Ever."],
-              ["You decide", "A doctor sees your cycle summary only if you say yes."],
-              ["One-tap delete", "Download or delete everything from your profile. Built for India's DPDP Act 2023."],
-            ].map(([t, d]) => (
-              <div key={t} className="bg-white p-5 px-card">
-                <PixelIcon name="lock" className="text-ova-700" />
-                <h3 className="mt-3 text-lg font-bold text-ova-900">{t}</h3>
-                <p className="mt-1 text-base text-slate-600">{d}</p>
-              </div>
-            ))}
-          </div>
-        </Section>
-
-        {/* ---------------- DOCTORS ---------------- */}
-        <section id="doctors" className="scroll-mt-20 px-4 pb-16 sm:pb-20">
-          <div className="mx-auto grid max-w-6xl items-center gap-10 bg-blush-100 p-8 px-card [--px-drop:var(--color-blush-300)] sm:p-12 md:grid-cols-[auto_1fr_auto]">
-            <Art name="doctor" scale={7} />
-            <div>
-              <h2 className="font-display text-base leading-relaxed text-ova-900 sm:text-xl">Are you a gynaecologist?</h2>
-              <p className="mt-3 text-lg text-ova-900">See patients online with their cycle history in front of you. Set your own hours, write e-prescriptions and follow up, all in one place.</p>
-            </div>
-            <Link href="/login?next=/doctor" className={btnPrimary}>Apply as a doctor</Link>
           </div>
         </section>
 
-        {/* ---------------- FAQ ---------------- */}
-        <Section eyebrow="Questions" title="Good to know" className="pt-0 sm:pt-0">
-          <div className="max-w-3xl space-y-5">
-            {FAQ.map(([q, a]) => (
-              <details key={q} className="group bg-white px-frame [--px-ink:var(--color-ova-200)] open:[--px-ink:var(--color-ova-600)]">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 text-lg font-bold text-ova-900">
-                  {q}
-                  <Glyph name="plus" className="shrink-0 text-ova-600 transition-transform group-open:rotate-45" />
-                </summary>
-                <p className="px-4 pb-4 text-base leading-relaxed text-slate-600">{a}</p>
-              </details>
-            ))}
+        {/* ---------- Privacy ---------- */}
+        <section className="bg-cream px-5 py-24 sm:px-8 sm:py-28">
+          <div className="mx-auto max-w-6xl">
+            <Reveal>
+              <Eyebrow>Privacy</Eyebrow>
+              <h2 className="mt-4 max-w-3xl font-serif text-5xl leading-[1] sm:text-6xl">Your body, <em className="italic text-blush-500">your data.</em></h2>
+            </Reveal>
+            <div className="mt-12 grid gap-10 md:grid-cols-3">
+              {PRIVACY.map(([t, d], i) => (
+                <Reveal key={t} delay={i * 100} className="border-t border-ova-900/15 pt-5">
+                  <h3 className="font-serif text-3xl"><em className="italic">{t}</em></h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-ova-900/70">{d}</p>
+                </Reveal>
+              ))}
+            </div>
           </div>
-        </Section>
+        </section>
+
+        {/* ---------- FAQ ---------- */}
+        <section className="px-5 py-24 sm:px-8 sm:py-28">
+          <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[1fr_1.6fr]">
+            <Reveal><h2 className="font-serif text-5xl leading-[1] sm:text-6xl">Good <em className="italic text-blush-500">to know</em></h2></Reveal>
+            <Reveal>
+              {FAQ.map(([q, a]) => (
+                <details key={q} className="group border-t border-ova-900/15 last:border-b">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-serif text-2xl [&::-webkit-details-marker]:hidden">
+                    {q}<Plus className="size-5 shrink-0 text-blush-500 transition-transform group-open:rotate-45" />
+                  </summary>
+                  <p className="max-w-2xl pb-6 text-[15px] leading-relaxed text-ova-900/70">{a}</p>
+                </details>
+              ))}
+            </Reveal>
+          </div>
+        </section>
       </main>
 
-      <footer className="border-t-[3px] border-ova-900 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 md:flex-row md:items-center md:justify-between">
+      {/* ---------- Footer ---------- */}
+      <footer className="grain relative overflow-hidden bg-[linear-gradient(180deg,#f6efe9_0%,#f3c3d4_100%)] px-5 pt-20 sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="font-serif text-4xl sm:text-5xl">Start with <em className="italic">one date.</em></p>
+          <PillLink href="/login" dark>Start free</PillLink>
+        </div>
+        <p aria-hidden className="font-brand mt-6 select-none text-center text-[clamp(6rem,27vw,24rem)] leading-none text-ova-600/90">Ova</p>
+        <div className="relative mx-auto flex max-w-6xl flex-col gap-3 border-t border-ova-900/15 py-6 text-sm text-ova-900/70 md:flex-row md:items-center md:justify-between">
           <Logo size="sm" />
-          <p className="max-w-xl text-sm text-slate-500">
-            Ova Cure gives health information and access to registered doctors. It is not for emergencies: in an emergency, call 112.
-          </p>
-          <p className="text-sm text-slate-500">© 2026 Ova Cure</p>
+          <p className="max-w-xl">Ova Cure gives health information and access to registered doctors. It is not for emergencies: in an emergency, call 112.</p>
+          <p>© 2026 Ova Cure</p>
         </div>
       </footer>
     </div>

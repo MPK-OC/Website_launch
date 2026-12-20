@@ -73,7 +73,7 @@ export function HormoneChart({ cycleLen, day }: { cycleLen: number; day: number 
       <div className="mt-2 flex flex-wrap gap-4 text-sm text-slate-600">
         <span className="flex items-center gap-1.5"><span className="h-1 w-5 bg-ova-500" />Oestrogen</span>
         <span className="flex items-center gap-1.5"><span className="h-1 w-5 bg-sun-500" />Progesterone</span>
-        <span className="flex items-center gap-1.5"><span className="h-0.5 w-5 border-t-[3px] border-dashed border-mint-500" />LH</span>
+        <span className="flex items-center gap-1.5"><span className="h-0.5 w-5 border-t border-dashed border-mint-500" />LH</span>
       </div>
       <p className="mt-2 text-sm text-slate-500">General educational curves by cycle day, not lab measurements.</p>
     </div>
@@ -85,7 +85,7 @@ export function PhaseCard({ stats }: { stats: CycleStats }) {
   const p = PHASE_INFO[stats.phase];
   return (
     <div className={cx("p-5 px-card", p.bg)}>
-      <p className="font-display text-[10px] uppercase leading-relaxed" style={{ color: p.color }}>Day {stats.cycleDay} · {p.label}</p>
+      <p className="font-display text-xs uppercase leading-tight" style={{ color: p.color }}>Day {stats.cycleDay} · {p.label}</p>
       <p className="mt-2 text-base text-ova-900">{p.hormones}</p>
       <dl className="mt-4 grid gap-4 text-base sm:grid-cols-2">
         {([["Mood", p.mood], ["Energy", p.energy], ["Skin", p.skin], ["Appetite", p.appetite]] as const).map(([k, v]) => (
