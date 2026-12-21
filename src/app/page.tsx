@@ -158,7 +158,7 @@ export default function Home() {
         </section>
 
         {/* ---------- Coming soon + early access ---------- */}
-        <section id="early-access" className="grain relative scroll-mt-16 px-5 py-24 sm:px-8 sm:py-32">
+        <section id="early-access" className="grain relative scroll-mt-16 overflow-x-clip px-5 py-24 sm:px-8 sm:py-32">
           <div className="relative mx-auto max-w-6xl">
             <Reveal className="text-center">
               <Eyebrow>Coming soon</Eyebrow>

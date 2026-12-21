@@ -87,6 +87,59 @@ body {
   letter-spacing: -0.02em;
 }
 
+/* Registered so the orb's colours can fade from one to the next */
+@property --o1 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffd9e6;
+}
+@property --o2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f47fa9;
+}
+@property --o3 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #b83268;
+}
+button:has(> span > .orb) {
+  transition: --o1 900ms ease, --o2 900ms ease, --o3 900ms ease;
+}
+@keyframes orb-kick {
+  0% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(0.9, 0.94);
+  }
+  42% {
+    transform: scale(1.07, 1.03);
+  }
+  66% {
+    transform: scale(0.98);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.orb-kick {
+  animation: orb-kick 800ms cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+@keyframes orb-ripple {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+.orb-ripple {
+  animation: orb-ripple 1100ms ease-out forwards;
+}
+
 /* ---------- The orb: a soft glowing sphere (the "ovum"), tinted with --o1..--o3 ---------- */
 .orb {
   border-radius: 9999px;
@@ -327,6 +380,7 @@ select {
   .anim-pop,
   .anim-rise,
   .orb-breathe,
+  .orb-kick,
   .spin-slow {
     animation: none;
   }

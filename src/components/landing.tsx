@@ -21,6 +21,38 @@ export function Reveal({ children, className, delay = 0 }: { children: ReactNode
   return <div ref={ref} className={cx("reveal", className)} style={{ transitionDelay: `${delay}ms` }}>{children}</div>;
 }
 
+const TINTS = [
+  ["#fff0c9", "#ff9dbd", "#c0447c"], // dawn pink (default)
+  ["#f3eaff", "#b68cf0", "#6a3fb0"], // follicular violet
+  ["#fff6d6", "#ffc46b", "#e2783c"], // ovulation gold
+  ["#f6dcf0", "#c274c0", "#6b2d7a"], // luteal plum
+  ["#ffe3ec", "#f47fa9", "#b83268"], // menstrual rose
+];
+
+/** The orb, but alive: tap it and it wobbles, sends out a ripple and moves to the next cycle colour. */
+export function LiveOrb({ className, onTap, label = "Tap the orb" }: { className?: string; onTap?: () => void; label?: string }) {
+  const [n, setN] = useState(0);
+  const [ripples, setRipples] = useState<number[]>([]);
+  const t = TINTS[n % TINTS.length];
+  const tap = () => {
+    setN((v) => v + 1);
+    setRipples((r) => [...r.slice(-3), Date.now()]);
+    onTap?.();
+  };
+  return (
+    <button type="button" onClick={tap} aria-label={label} className={cx("group relative block cursor-pointer !rounded-full outline-none", className)}
+      style={{ "--o1": t[0], "--o2": t[1], "--o3": t[2] } as CSSProperties}>
+      {ripples.map((k) => (
+        <span key={k} className="orb-ripple pointer-events-none absolute inset-0 !rounded-full border-2" style={{ borderColor: t[1] }}
+          onAnimationEnd={() => setRipples((r) => r.filter((x) => x !== k))} />
+      ))}
+      <span key={n} className={cx("block size-full", n > 0 && "orb-kick")}>
+        <span className="orb orb-breathe block size-full transition-transform duration-500 group-hover:scale-[1.03]" />
+      </span>
+    </button>
+  );
+}
+
 const CHAPTERS = [["intro", "Intro"], ["cycle", "Cycle"], ["try", "Try it"], ["care", "Care"]] as const;
 
 /** Fixed top bar: chapter links on the left, the logo in the middle, one button on the right. Light text over the dark intro. */
@@ -124,13 +156,13 @@ export function OrbIntro() {
         {/* the orb */}
         <div className="absolute left-1/2 top-1/2 z-20 size-[68vmin]"
           style={{ transform: `translate(-50%, -50%) translateY(calc(34vh - var(--p) * (17vh + 4vmin))) scale(calc(1.95 - var(--p) * 1.61))` }}>
-          <div className="orb orb-breathe size-full" style={{ "--o1": "#fff0c9", "--o2": "#ff9dbd", "--o3": "#c0447c" } as CSSProperties} />
+          <LiveOrb className="size-full" label="Tap the orb to change its colour" />
         </div>
 
         {/* first-screen line */}
-        <div className="absolute inset-x-0 bottom-8 z-30 flex flex-col items-center gap-3 text-ova-900" style={{ opacity: `calc(1 - ${ramp(0, 0.15)})` }}>
+        <div className="pointer-events-none absolute inset-x-0 bottom-8 z-30 flex flex-col items-center gap-3 text-ova-900" style={{ opacity: `calc(1 - ${ramp(0, 0.15)})` }}>
           <h1 className="font-serif px-6 text-center text-3xl sm:text-5xl">Your cycle, <em className="italic">understood.</em></h1>
-          <span className="mt-2 text-sm font-medium opacity-80">Scroll to discover</span>
+          <span className="mt-2 text-sm font-medium opacity-80">Scroll to discover · tap the orb</span>
           <span className="grid size-9 place-items-center !rounded-full bg-ova-900 text-white"><ArrowDown className="size-4" /></span>
         </div>
 
@@ -215,26 +247,52 @@ const RINGS = [
 
 /** Rings of text turning around a small orb: one ring for each kind of care that is on its way. */
 export function CareRings({ className }: { className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [turn, setTurn] = useState(0);
+  // Zoom with the scroll: small as it enters, largest when centred, small again as it leaves.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const r = el.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const t = Math.max(0, Math.min(1, (vh - r.top) / (vh + r.height))); // 0 entering → 1 gone
+      const centred = 1 - Math.abs(2 * t - 1);
+      el.style.setProperty("--z", (0.62 + 0.58 * centred).toFixed(3));
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); cancelAnimationFrame(raf); };
+  }, []);
   return (
-    <div className={cx("relative aspect-square", className)} role="img" aria-label="Coming soon: PCOS and PCOD care, pregnancy planning, menopause care">
-      <svg viewBox="0 0 440 440" className="size-full" aria-hidden>
-        {RINGS.map((g, i) => {
-          const d = `M220,220 m-${g.r},0 a${g.r},${g.r} 0 1,1 ${g.r * 2},0 a${g.r},${g.r} 0 1,1 -${g.r * 2},0`;
-          return (
-            <g key={g.r}>
-              <circle cx="220" cy="220" r={g.r + g.size * 0.95} fill={g.fill} />
-              <g className="spin-slow" style={{ transformOrigin: "220px 220px", animationDuration: `${g.dur}s`, animationDirection: i % 2 ? "reverse" : "normal" }}>
-                <path id={`care-ring-${i}`} d={d} fill="none" />
-                <text fontSize={g.size} className="font-serif fill-ova-900/45" style={{ fontWeight: 400, letterSpacing: 0 }}>
-                  <textPath href={`#care-ring-${i}`} textLength={2 * Math.PI * g.r - 2} lengthAdjust="spacing">{g.text}</textPath>
-                </text>
-              </g>
-            </g>
-          );
-        })}
-        <circle cx="220" cy="220" r="44" fill="#fbf4ef" />
-      </svg>
-      <div className="orb orb-breathe absolute inset-[43.5%]" style={{ "--o1": "#fff0c9", "--o2": "#ff9dbd", "--o3": "#c0447c" } as CSSProperties} />
+    <div ref={ref} className={cx("relative aspect-square", className)} style={{ "--z": 1 } as CSSProperties}>
+      <div className="size-full will-change-transform" style={{ transform: "scale(var(--z))", transition: "transform 150ms linear" }}>
+        <div className="size-full" style={{ rotate: `${turn * 140}deg`, transition: "rotate 1600ms cubic-bezier(0.2, 0.8, 0.2, 1)" }}
+          role="img" aria-label="Coming soon: PCOS and PCOD care, pregnancy planning, menopause care">
+          <svg viewBox="0 0 440 440" className="size-full" aria-hidden>
+            {RINGS.map((g, i) => {
+              const d = `M220,220 m-${g.r},0 a${g.r},${g.r} 0 1,1 ${g.r * 2},0 a${g.r},${g.r} 0 1,1 -${g.r * 2},0`;
+              return (
+                <g key={g.r}>
+                  <circle cx="220" cy="220" r={g.r + g.size * 0.95} fill={g.fill} />
+                  <g className="spin-slow" style={{ transformOrigin: "220px 220px", animationDuration: `${g.dur}s`, animationDirection: i % 2 ? "reverse" : "normal" }}>
+                    <path id={`care-ring-${i}`} d={d} fill="none" />
+                    <text fontSize={g.size} className="font-serif fill-ova-900/45" style={{ fontWeight: 400, letterSpacing: 0 }}>
+                      <textPath href={`#care-ring-${i}`} textLength={2 * Math.PI * g.r - 2} lengthAdjust="spacing">{g.text}</textPath>
+                    </text>
+                  </g>
+                </g>
+              );
+            })}
+            <circle cx="220" cy="220" r="44" fill="#fbf4ef" />
+          </svg>
+        </div>
+        <LiveOrb className="!absolute inset-[43.5%]" onTap={() => setTurn((v) => v + 1)} label="Tap to spin the rings" />
+      </div>
     </div>
   );
 }
