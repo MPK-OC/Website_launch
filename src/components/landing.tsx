@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { addDays, fmtDate, todayISO } from "@/lib/dates";
-import { computeStats, PHASE_INFO } from "@/lib/cycle";
+import { computeStats, PHASE_INFO, type CycleProfileRow, type PeriodRow, type Phase } from "@/lib/cycle";
+import { supabase, SUPABASE_CONFIGURED } from "@/lib/supabase";
 import { Logo } from "./Logo";
 import { MonthGrid, MonthNav, type DayState } from "./PeriodPicker";
 
@@ -29,11 +30,40 @@ const TINTS = [
   ["#ffe3ec", "#f47fa9", "#b83268"], // menstrual rose
 ];
 
-/** The orb, but alive: tap it and it wobbles, sends out a ripple and moves to the next cycle colour. */
-export function LiveOrb({ className, onTap, label = "Tap the orb" }: { className?: string; onTap?: () => void; label?: string }) {
+const PHASE_TINT: Record<Phase, number> = { follicular: 1, ovulatory: 2, luteal: 3, menstrual: 4 };
+
+interface Me { phase: Phase | null; day: number | null }
+let mePromise: Promise<Me | null> | null = null;
+/** Who is looking at the front page: null when signed out, otherwise where she is in her cycle today. */
+function loadMe() {
+  return (mePromise ??= (async (): Promise<Me | null> => {
+    if (!SUPABASE_CONFIGURED) return null;
+    const sb = supabase();
+    const { data } = await sb.auth.getSession();
+    const uid = data.session?.user.id;
+    if (!uid) return null;
+    const [cp, pr] = await Promise.all([
+      sb.from("cycle_profiles").select("*").eq("user_id", uid).maybeSingle(),
+      sb.from("periods").select("start_date,end_date").eq("user_id", uid).order("start_date"),
+    ]);
+    const s = computeStats((pr.data ?? []) as PeriodRow[], cp.data as CycleProfileRow | null, todayISO());
+    return { phase: s.phase, day: s.cycleDay };
+  })().catch(() => null));
+}
+function useMe() {
+  const [me, setMe] = useState<Me | null>(null);
+  useEffect(() => { let on = true; loadMe().then((m) => { if (on) setMe(m); }); return () => { on = false; }; }, []);
+  return me;
+}
+
+/**
+ * The orb, but alive: tap it and it wobbles, sends out a ripple and moves to the next cycle colour.
+ * `base` is the colour it starts from; with `fixed` it keeps that colour when tapped.
+ */
+export function LiveOrb({ className, onTap, label = "Tap the orb", base = 0, fixed = false }: { className?: string; onTap?: () => void; label?: string; base?: number; fixed?: boolean }) {
   const [n, setN] = useState(0);
   const [ripples, setRipples] = useState<number[]>([]);
-  const t = TINTS[n % TINTS.length];
+  const t = TINTS[(base + (fixed ? 0 : n)) % TINTS.length];
   const tap = () => {
     setN((v) => v + 1);
     setRipples((r) => [...r.slice(-3), Date.now()]);
@@ -59,6 +89,7 @@ const CHAPTERS = [["intro", "Intro"], ["cycle", "Cycle"], ["try", "Try it"], ["c
 export function ChapterNav() {
   const [active, setActive] = useState("intro");
   const [dark, setDark] = useState(true);
+  const me = useMe();
   useEffect(() => {
     const onScroll = () => {
       const mid = window.innerHeight * 0.4;
@@ -85,9 +116,9 @@ export function ChapterNav() {
         <span className="md:hidden" />
         <Logo tone={dark ? "light" : "brand"} />
         <div className="flex items-center justify-end gap-4">
-          <Link href="/login" className="hidden text-sm font-medium opacity-80 hover:opacity-100 sm:inline">Sign in</Link>
-          <Link href="/login" className="group flex items-center">
-            <span className="whitespace-nowrap !rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-ova-900 shadow-[0_0_0_1px_rgb(47_26_75/0.08)]">Start free</span>
+          {!me && <Link href="/login" className="hidden text-sm font-medium opacity-80 hover:opacity-100 sm:inline">Sign in</Link>}
+          <Link href={me ? "/dashboard" : "/login"} className="group flex items-center">
+            <span className="whitespace-nowrap !rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-ova-900 shadow-[0_0_0_1px_rgb(47_26_75/0.08)]">{me ? "My dashboard" : "Start free"}</span>
             <span className="-ml-1 grid size-10 place-items-center !rounded-full bg-blush-500 text-white transition-transform group-hover:translate-x-1"><ArrowRight className="size-4" /></span>
           </Link>
         </div>
@@ -106,6 +137,8 @@ const STARS = [[8, 18, 1.2], [17, 42, 1], [26, 12, 1.4], [33, 30, 0.9], [44, 8, 
  */
 export function OrbIntro() {
   const ref = useRef<HTMLElement>(null);
+  const me = useMe();
+  const phase = me?.phase ?? null;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -137,9 +170,9 @@ export function OrbIntro() {
         <div className="absolute bottom-[-29vh] right-[-25%] h-[48vh] w-[90%] !rounded-[50%] bg-[linear-gradient(180deg,#f7d9e5_0%,#d9a0c2_50%,#a8689f_100%)] shadow-[0_-30px_80px_rgb(42_22_64/0.35)]" style={{ opacity: ramp(0.2, 0.6) }} />
 
         {/* wordmark */}
-        <p aria-hidden className="font-brand absolute inset-x-0 top-[13vh] z-10 text-[38vw] sm:top-[8vh] sm:text-[clamp(6.5rem,min(25vw,46vh),24rem)] bg-[linear-gradient(180deg,#ffffff_20%,#ffd3e2_95%)] bg-clip-text text-center leading-none text-transparent drop-shadow-[0_10px_40px_rgb(42_22_64/0.45)]"
+        <p aria-hidden className="font-brand absolute inset-x-0 top-[15vh] z-10 whitespace-nowrap text-[30vw] sm:top-[8vh] sm:text-[clamp(5.5rem,min(20vw,44vh),21rem)] bg-[linear-gradient(180deg,#ffffff_20%,#ffd3e2_95%)] bg-clip-text text-center leading-none text-transparent drop-shadow-[0_10px_40px_rgb(42_22_64/0.45)]"
           style={{ opacity: ramp(0.18, 0.55), transform: `translateY(calc((1 - ${ramp(0.18, 0.7)}) * 8vh))` }}>
-          Ova
+          Ova<span className="align-[-0.3em] text-[0.3em]">Cure.</span>
         </p>
 
         {/* pool the orb comes to rest in: water, the orb's glow on it, then the near rim drawn over the orb */}
@@ -156,20 +189,28 @@ export function OrbIntro() {
         {/* the orb */}
         <div className="absolute left-1/2 top-1/2 z-20 size-[68vmin]"
           style={{ transform: `translate(-50%, -50%) translateY(calc(34vh - var(--p) * (17vh + 4vmin))) scale(calc(1.95 - var(--p) * 1.61))` }}>
-          <LiveOrb className="size-full" label="Tap the orb to change its colour" />
+          {/* With saved periods the orb holds the colour of the phase she is in today; a new visitor can tap through the colours. */}
+          <LiveOrb className="size-full" base={phase ? PHASE_TINT[phase] : 0} fixed={!!phase} label={phase ? PHASE_INFO[phase].label : "Tap the orb to change its colour"} />
         </div>
 
         {/* first-screen line */}
         <div className="pointer-events-none absolute inset-x-0 bottom-8 z-30 flex flex-col items-center gap-3 text-ova-900" style={{ opacity: `calc(1 - ${ramp(0, 0.15)})` }}>
           <h1 className="font-serif px-6 text-center text-3xl sm:text-5xl">Your cycle, <em className="italic">understood.</em></h1>
-          <span className="mt-2 text-sm font-medium opacity-80">Scroll to discover · tap the orb</span>
+          {phase ? (
+            <span className="mt-1 flex items-center gap-2 !rounded-full bg-white/75 px-4 py-2 text-sm font-semibold backdrop-blur">
+              <span className="size-2.5 !rounded-full" style={{ background: TINTS[PHASE_TINT[phase]][2] }} />
+              You are in your {PHASE_INFO[phase].label.toLowerCase()}{me?.day ? ` · day ${me.day}` : ""}
+            </span>
+          ) : (
+            <span className="mt-2 text-sm font-medium opacity-80">Scroll to discover · tap the orb</span>
+          )}
           <span className="grid size-9 place-items-center !rounded-full bg-ova-900 text-white"><ArrowDown className="size-4" /></span>
         </div>
 
         {/* settled caption */}
         <div className="absolute bottom-8 left-5 z-30 max-w-xs text-white sm:left-8" style={{ opacity: ramp(0.65, 0.9) }}>
           <p className="text-sm leading-relaxed sm:text-base">A period tracker and online gynaecologist, made for women in India.</p>
-          <Link href="/login" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold underline underline-offset-4">Start free <ArrowRight className="size-4" /></Link>
+          <Link href={me ? "/dashboard" : "/login"} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold underline underline-offset-4">{me ? "Open my dashboard" : "Start free"} <ArrowRight className="size-4" /></Link>
         </div>
       </div>
     </section>
@@ -239,16 +280,27 @@ export function SpinBadge({ text, className }: { text: string; className?: strin
 }
 
 const RINGS = [
-  { r: 186, size: 30, text: "PCOS · PCOD CARE · ".repeat(3), fill: "#fbf4ef", dur: 70 },
-  { r: 134, size: 23, text: "PREGNANCY PLANNING · ".repeat(3), fill: "#f1e3e6", dur: 55 },
-  { r: 92, size: 16, text: "MENOPAUSE CARE · ".repeat(3), fill: "#fbf4ef", dur: 42 },
-  { r: 60, size: 10, text: "COMING SOON · ".repeat(4), fill: "#f1e3e6", dur: 30 },
+  { r: 186, size: 30, text: "PCOS · PCOD CARE · ".repeat(3), fill: "#fbf4ef", dur: 70, tint: 1, name: "PCOS / PCOD care",
+    body: "Doctor-led 3 and 6 month plans, with an Indian diet and home workouts built around your cycle." },
+  { r: 134, size: 23, text: "PREGNANCY PLANNING · ".repeat(3), fill: "#f1e3e6", dur: 55, tint: 2, name: "Pregnancy planning",
+    body: "A fertile-window mode, an ovulation test log and a preconception checklist to go through with your doctor." },
+  { r: 92, size: 16, text: "MENOPAUSE CARE · ".repeat(3), fill: "#fbf4ef", dur: 42, tint: 3, name: "Menopause care",
+    body: "Track hot flushes, sleep and mood, and get one score you can share with your doctor." },
+  { r: 60, size: 10, text: "COMING SOON · ".repeat(4), fill: "#f1e3e6", dur: 30, tint: 4, name: "Be the first to know",
+    body: "Leave your number or email and we will tell you the day each of these opens. No spam." },
 ];
 
-/** Rings of text turning around a small orb: one ring for each kind of care that is on its way. */
+/**
+ * Rings of text turning around a small orb: one ring for each kind of care that is on its way.
+ * Tap a ring and the orb grows to show what that ring is about; tap anywhere outside and it settles back.
+ */
 export function CareRings({ className }: { className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [turn, setTurn] = useState(0);
+  const [open, setOpen] = useState<number | null>(null);
+  const [shown, setShown] = useState(0); // keeps the last topic on screen while the orb shrinks back
+  // Once open, the outer ring is the only one left in view and carries the open topic, so tapping it changes nothing.
+  const pick = (i: number) => { if (open !== null && i === 0) return; setShown(i); setOpen(i); };
   // Zoom with the scroll: small as it enters, largest when centred, small again as it leaves.
   useEffect(() => {
     const el = ref.current;
@@ -268,21 +320,35 @@ export function CareRings({ className }: { className?: string }) {
     window.addEventListener("resize", onScroll);
     return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); cancelAnimationFrame(raf); };
   }, []);
+  // Open: a tap anywhere that is not a ring or the orb (or Escape) puts the rings back.
+  useEffect(() => {
+    if (open === null) return;
+    const down = (e: PointerEvent) => { if (!(e.target as Element).closest?.("[data-ring-part]")) setOpen(null); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(null); };
+    document.addEventListener("pointerdown", down);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", down); document.removeEventListener("keydown", key); };
+  }, [open]);
+  const topic = RINGS[shown];
+  const isOpen = open !== null;
   return (
-    <div ref={ref} className={cx("relative aspect-square", className)} style={{ "--z": 1 } as CSSProperties}>
+    <div ref={ref} className={cx("@container relative aspect-square", className)} style={{ "--z": 1 } as CSSProperties}>
       <div className="size-full will-change-transform" style={{ transform: "scale(var(--z))", transition: "transform 150ms linear" }}>
-        <div className="size-full" style={{ rotate: `${turn * 140}deg`, transition: "rotate 1600ms cubic-bezier(0.2, 0.8, 0.2, 1)" }}
-          role="img" aria-label="Coming soon: PCOS and PCOD care, pregnancy planning, menopause care">
-          <svg viewBox="0 0 440 440" className="size-full" aria-hidden>
+        <div className="size-full" style={{ rotate: `${turn * 140}deg`, transition: "rotate 1600ms cubic-bezier(0.2, 0.8, 0.2, 1)" }}>
+          <svg viewBox="0 0 440 440" className="size-full overflow-visible">
             {RINGS.map((g, i) => {
               const d = `M220,220 m-${g.r},0 a${g.r},${g.r} 0 1,1 ${g.r * 2},0 a${g.r},${g.r} 0 1,1 -${g.r * 2},0`;
+              const lit = isOpen && (i === 0 || open === i);
+              const label = isOpen && i === 0 ? RINGS[shown].text : g.text; // the ring around the open orb names what is open
               return (
-                <g key={g.r}>
-                  <circle cx="220" cy="220" r={g.r + g.size * 0.95} fill={g.fill} />
+                <g key={g.r} data-ring-part role="button" tabIndex={0} aria-label={`${g.name}: show details`} aria-pressed={open === i}
+                  className={cx("outline-none [&:focus-visible>circle]:stroke-blush-400", isOpen ? "" : "cursor-pointer [&:hover_text]:fill-ova-900/80")}
+                  onClick={() => pick(i)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(i); } }}>
+                  <circle cx="220" cy="220" r={g.r + g.size * 0.95} fill={g.fill} strokeWidth="2" />
                   <g className="spin-slow" style={{ transformOrigin: "220px 220px", animationDuration: `${g.dur}s`, animationDirection: i % 2 ? "reverse" : "normal" }}>
                     <path id={`care-ring-${i}`} d={d} fill="none" />
-                    <text fontSize={g.size} className="font-serif fill-ova-900/45" style={{ fontWeight: 400, letterSpacing: 0 }}>
-                      <textPath href={`#care-ring-${i}`} textLength={2 * Math.PI * g.r - 2} lengthAdjust="spacing">{g.text}</textPath>
+                    <text fontSize={g.size} className={cx("font-serif transition-[fill] duration-500", lit ? "fill-blush-500" : "fill-ova-900/45")} style={{ fontWeight: 400, letterSpacing: 0 }}>
+                      <textPath href={`#care-ring-${i}`} textLength={2 * Math.PI * g.r - 2} lengthAdjust="spacing">{label}</textPath>
                     </text>
                   </g>
                 </g>
@@ -291,7 +357,24 @@ export function CareRings({ className }: { className?: string }) {
             <circle cx="220" cy="220" r="44" fill="#fbf4ef" />
           </svg>
         </div>
-        <LiveOrb className="!absolute inset-[43.5%]" onTap={() => setTurn((v) => v + 1)} label="Tap to spin the rings" />
+        {/* the orb: small at rest, grown over the inner rings when a ring is open */}
+        <div data-ring-part className="absolute transition-[inset] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)]" style={{ inset: isOpen ? "15%" : "43.5%" }}>
+          <LiveOrb className="size-full" base={isOpen ? topic.tint : 0} fixed={isOpen} onTap={() => { if (!isOpen) setTurn((v) => v + 1); }}
+            label={isOpen ? topic.name : "Tap to spin the rings"} />
+          <div aria-live="polite" className={cx("pointer-events-none absolute inset-[7%] flex flex-col items-center justify-center !rounded-full bg-[#fdf8f4]/90 px-[9%] text-center text-ova-900 shadow-[0_0_40px_rgb(255_255_255/0.6)] transition-opacity",
+            isOpen ? "opacity-100 delay-300 duration-500" : "opacity-0 duration-150")}>
+            {isOpen && (
+              <div key={shown} className="anim-rise flex flex-col items-center">
+                <span className="text-[2.4cqw] font-semibold uppercase tracking-[0.18em] text-blush-500">Coming soon</span>
+                <h3 className="mt-[1.5cqw] font-serif text-[6.6cqw] leading-[1.05]">{topic.name}</h3>
+                <p className="mt-[2cqw] text-[3.4cqw] leading-snug text-ova-900/75">{topic.body}</p>
+                <a href="#waitlist" onClick={() => setOpen(null)} className="pointer-events-auto mt-[3cqw] inline-flex items-center gap-1.5 !rounded-full bg-ova-900 px-[3.4cqw] py-[1.8cqw] text-[2.9cqw] font-semibold text-white hover:bg-ova-700">
+                  Get early access <ArrowRight className="size-[3cqw]" />
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

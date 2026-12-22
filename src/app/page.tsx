@@ -165,6 +165,7 @@ export default function Home() {
               <h2 className="mt-4 font-serif text-5xl leading-[1] sm:text-7xl">More care, <em className="italic text-blush-500">on its way.</em></h2>
             </Reveal>
             <Reveal className="mt-12"><CareRings className="mx-auto w-full max-w-[38rem]" /></Reveal>
+            <p className="relative mt-16 text-center text-sm font-medium text-ova-900/55 sm:mt-24">Tap a ring to see what is coming. Tap outside to close it.</p>
             <div className="mt-16 grid gap-14 lg:grid-cols-2">
               <Reveal>
                 {SOON.map(([t, d], i) => (
@@ -178,7 +179,7 @@ export default function Home() {
                 ))}
               </Reveal>
               <Reveal delay={120}>
-                <div className="bg-white p-6 px-card sm:p-8">
+                <div id="waitlist" className="bg-white p-6 px-card sm:p-8 scroll-mt-24">
                   <h3 className="font-serif text-3xl">Get early access</h3>
                   <p className="mb-6 mt-2 text-[15px] text-slate-600">Tell us what you need. We&apos;ll write to you when it opens.</p>
                   <WaitlistForm source="landing" />
@@ -230,7 +231,7 @@ export default function Home() {
           <p className="font-serif text-4xl sm:text-5xl">Start with <em className="italic">one date.</em></p>
           <PillLink href="/login" dark>Start free</PillLink>
         </div>
-        <p aria-hidden className="font-brand mt-6 select-none text-center text-[clamp(6rem,27vw,24rem)] leading-none text-ova-600/90">Ova</p>
+        <p aria-hidden className="font-brand mt-6 select-none whitespace-nowrap pb-[0.12em] text-center text-[clamp(4.5rem,21vw,20rem)] leading-none text-ova-600/90">Ova<span className="align-[-0.3em] text-[0.3em] text-blush-500">Cure.</span></p>
         <div className="relative mx-auto flex max-w-6xl flex-col gap-3 border-t border-ova-900/15 py-6 text-sm text-ova-900/70 md:flex-row md:items-center md:justify-between">
           <Logo size="sm" />
           <p className="max-w-xl">Ova Cure gives health information and access to registered doctors. It is not for emergencies: in an emergency, call 112.</p>

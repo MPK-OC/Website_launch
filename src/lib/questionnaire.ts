@@ -68,7 +68,50 @@ export function goalsFromQuest(a: Answers): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// Quick questions at sign-up (~2 minutes, each one skippable)
+// Exercise and diet: asked at sign-up and editable later in the health profile.
+// Activity level, training load and eating pattern all change cycles (PCOS guideline 2023:
+// regular activity; low energy availability can pause periods; iron intake with heavy flow).
+// ---------------------------------------------------------------------------
+const EXERCISE_Q: Question = {
+  key: "exercise",
+  q: "On how many days a week do you move for 30 minutes or more?",
+  help: "Brisk walking, yoga, gym, dance and sports all count.",
+  options: [["0", "None"], ["1_2", "1–2 days"], ["3_4", "3–4 days"], ["5plus", "5 or more"]],
+};
+const EXERCISE_TYPE_Q: Question = {
+  key: "exercise_type",
+  q: "What kind of exercise do you do?",
+  multi: true,
+  options: [
+    ["walk", "Walking"],
+    ["yoga", "Yoga or stretching"],
+    ["strength", "Gym or weights"],
+    ["cardio", "Running, cycling or HIIT"],
+    ["sport", "Sports, dance or swimming"],
+  ],
+};
+const DIET_Q: Question = {
+  key: "diet",
+  q: "What do you eat?",
+  options: [["veg", "Vegetarian"], ["egg", "Eggetarian"], ["nonveg", "Non-vegetarian"], ["vegan", "Vegan"]],
+};
+const EATING_Q: Question = {
+  key: "eating_habits",
+  q: "Do any of these sound like your usual week?",
+  help: "No judgement. Food shows up in your cycle, so it helps to know.",
+  multi: true,
+  options: [
+    ["skip_meals", "I often skip breakfast or other meals"],
+    ["outside", "Outside, fried or packaged food most days"],
+    ["sugar", "Sweets, sugary tea or cold drinks most days"],
+    ["dieting", "I am dieting or fasting often"],
+    ["cravings", "Strong cravings before my period"],
+    ["none", "None of these"],
+  ],
+};
+
+// ---------------------------------------------------------------------------
+// Quick questions at sign-up (~3 minutes, each one skippable)
 // ---------------------------------------------------------------------------
 export const QUICK_QUESTIONS: readonly Question[] = [
   {
@@ -157,6 +200,9 @@ export const QUICK_QUESTIONS: readonly Question[] = [
       ["none", "None of these"],
     ],
   },
+  EXERCISE_Q,
+  DIET_Q,
+  EATING_Q,
   {
     key: "contraception",
     q: "Are you using any birth control or hormones right now?",
@@ -236,9 +282,11 @@ export const PROFILE_SECTIONS: readonly Section[] = [
     intro: "Sleep, stress and movement all show up in your cycle.",
     questions: [
       { key: "sleep", q: "How much do you usually sleep?", options: [["lt6", "Less than 6 hours"], ["6_7", "6–7 hours"], ["7_8", "7–8 hours"], ["8plus", "More than 8 hours"]] },
-      { key: "exercise", q: "On how many days a week do you exercise for 30+ minutes?", options: [["0", "None"], ["1_2", "1–2 days"], ["3_4", "3–4 days"], ["5plus", "5 or more"]] },
+      EXERCISE_Q,
+      EXERCISE_TYPE_Q,
       { key: "stress", q: "How stressed have you felt in the last month?", options: [["low", "Hardly"], ["some", "Sometimes"], ["often", "Often"], ["always", "Almost all the time"]] },
-      { key: "diet", q: "What do you eat?", options: [["veg", "Vegetarian"], ["egg", "Eggetarian"], ["nonveg", "Non-vegetarian"], ["vegan", "Vegan"]] },
+      DIET_Q,
+      EATING_Q,
       { key: "habits", q: "Do you smoke or drink alcohol?", multi: true, options: [["smoke", "Smoke or vape"], ["alcohol", "Alcohol"], ["none", "Neither"]] },
     ],
   },
@@ -305,6 +353,7 @@ const concern = (a: Answers, v: string) => a.main_reason === "problem" && has(a,
 const profileQ = (key: string) => PROFILE_SECTIONS.flatMap((s) => s.questions).find((q) => q.key === key)!;
 const irregularAns = (a: Answers) => ["irregular", "missed", "none"].includes(String(a.regularity));
 const strongPain = (a: Answers) => a.pain === "strong" || a.pain === "disabling";
+const active = (a: Answers) => typeof a.exercise === "string" && a.exercise !== "0";
 const heavyAns = (a: Answers) => a.pad_change === "1_2" || a.pad_change === "lt1";
 
 const FOLLOW_UPS: readonly FollowUp[] = [
@@ -377,6 +426,25 @@ const FOLLOW_UPS: readonly FollowUp[] = [
     q: "What has your weight done in the last 6 months?",
     options: [["gain_fast", "Gone up by 5 kg or more"], ["gain_slow", "Crept up slowly"], ["loss", "Dropped without my trying"], ["updown", "Up and down"], ["same", "About the same"]],
   },
+  { ...EXERCISE_TYPE_Q, after: "exercise", why: "Because you exercise", when: (a) => active(a) },
+  {
+    key: "exercise_period", after: "exercise", why: "Because you exercise",
+    when: (a) => active(a),
+    q: "What happens to your exercise during your period?",
+    options: [["same", "I carry on as usual"], ["lighter", "I switch to something lighter"], ["stop", "I stop until it is over"], ["pain", "I cannot, because of pain or heavy flow"]],
+  },
+  {
+    key: "exercise_barrier", after: "exercise", why: "Because you are not exercising right now",
+    when: (a) => a.exercise === "0",
+    q: "What mostly gets in the way?",
+    options: [["time", "No time"], ["tired", "Too tired"], ["pain", "Pain or heavy periods"], ["start", "I do not know where to start"], ["dislike", "I do not enjoy it"]],
+  },
+  {
+    key: "diet_weight_loss", after: "eating_habits", why: "Because you mentioned dieting",
+    when: (a) => has(a, "eating_habits", "dieting") || has(a, "eating_habits", "skip_meals"),
+    q: "Have you lost weight in the last 6 months?",
+    options: [["no", "No"], ["little", "A little (under 5 kg)"], ["lot", "5 kg or more"], ["unsure", "Not sure"]],
+  },
   {
     key: "ttc_duration", after: "contraception", why: "Because you are planning a pregnancy",
     when: (a) => concern(a, "ttc"),
@@ -426,6 +494,20 @@ export function insights(a: Answers, cycle: { allUsual: boolean; cycles: number 
     out.push({ tone: "note", title: "Time for a fertility check", text: "After a year of trying (six months if you are over 35), doctors recommend a check-up for both partners. It is a routine first step, not bad news." });
   if (a.spotting_freq === "most")
     out.push({ tone: "note", title: "Regular spotting needs a look", text: "Bleeding between periods that happens most months should be examined, even when it is light." });
+  // --- exercise and diet
+  const hardTraining = a.exercise === "5plus" && (has(a, "exercise_type", "cardio") || has(a, "exercise_type", "strength") || has(a, "exercise_type", "sport"));
+  const eatingLittle = has(a, "eating_habits", "dieting") || a.diet_weight_loss === "lot";
+  const pcosPicture = has(a, "conditions", "pcos") || has(a, "body_signs", "weight") || has(a, "body_signs", "dark_patches");
+  if (irregularAns(a) && (hardTraining || eatingLittle))
+    out.push({ tone: "note", title: "Your body may be short of fuel", text: `${hardTraining && eatingLittle ? "Training hard while eating less" : hardTraining ? "Training hard most days" : "Dieting, fasting or losing weight quickly"} can make the body pause periods to save energy. Doctors ask about this first, because cycles usually return once food and training are back in balance.` });
+  else if (a.exercise === "0" && (pcosPicture || irregularAns(a)))
+    out.push({ tone: "note", title: "Movement is part of the treatment", text: `For irregular cycles and PCOS, regular activity is one of the first things doctors prescribe, because it helps the body use insulin better. ${a.exercise_barrier === "pain" ? "Since pain or heavy flow holds you back, that is worth raising with a doctor first." : "A 30-minute brisk walk on most days is enough to start."}` });
+  else if (active(a) && a.exercise !== "1_2" && !irregularAns(a))
+    out.push({ tone: "good", title: "Your activity is working for you", text: "Moving on three or more days a week is linked to lighter cramps, steadier mood before periods and more regular cycles." });
+  if ((a.diet === "veg" || a.diet === "vegan") && (heavyAns(a) || has(a, "conditions", "anaemia")))
+    out.push({ tone: "note", title: "Keep an eye on iron", text: "Heavier periods use up iron, and plant foods give less of it. Dal, chana, spinach, dates and jaggery help, more so with lemon or amla. A haemoglobin test will tell you whether you need a supplement." });
+  if (has(a, "eating_habits", "sugar") && pcosPicture)
+    out.push({ tone: "note", title: "Sugar matters more for you", text: "With the signs you mentioned, the body often handles sugar less well. Cutting down sweet drinks and sweets is one of the changes doctors see help most." });
   if (cycle.allUsual && cycle.cycles >= 1 && !out.some((i) => i.tone === "note"))
     out.push({ tone: "good", title: "Your cycle looks healthy", text: "Your cycle length, bleeding days and regularity are all inside the range gynaecologists consider usual." });
   return out;

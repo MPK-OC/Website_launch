@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${accent.variable} ${brand.variable} h-full`}>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning className={`${inter.variable} ${accent.variable} ${brand.variable} h-full`}>
       <body className="min-h-full flex flex-col">
         <UserProvider>{children}</UserProvider>
       </body>

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ClipboardList, HeartPulse, LayoutDashboard, Mail, Newspaper, Shield, CalendarCheck, Users } from "lucide-react";
+import { ClipboardList, HeartPulse, Home, LayoutDashboard, Mail, Newspaper, Shield, CalendarCheck, Users } from "lucide-react";
 import { useUser } from "./UserProvider";
 import { Logo } from "./Logo";
 import { PixelIcon, type IconName } from "./pixel";
@@ -100,7 +100,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="border-t border-ova-100 pt-3">
         <p className="truncate px-3 text-base font-bold text-ova-900">{profile.full_name || "Welcome"}</p>
         <p className="truncate px-3 text-sm text-slate-500">{profile.phone ? `+${profile.phone}` : profile.email}</p>
-        <button onClick={signOut} className="mt-2 flex w-full items-center gap-3 px-3 py-2 text-base font-semibold text-slate-600 hover:bg-ova-50">
+        {/* the logo also goes there, but a named link is easier to find */}
+        <Link href="/" className="mt-2 flex w-full items-center gap-3 px-3 py-2 text-base font-semibold text-slate-600 hover:bg-ova-50">
+          <Home className="size-5" /> Home page
+        </Link>
+        <button onClick={signOut} className="flex w-full items-center gap-3 px-3 py-2 text-base font-semibold text-slate-600 hover:bg-ova-50">
           <PixelIcon name="logout" /> Sign out
         </button>
       </div>
@@ -110,7 +114,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-ova-900/10 bg-[#f6efe9] !rounded-none p-4 lg:flex">
-        <div className="mb-6 px-2"><Logo href="/dashboard" /></div>
+        <div className="mb-6 px-2"><Logo /></div>
         {nav}
       </aside>
 
@@ -119,7 +123,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="absolute inset-0 bg-ova-900/40" onClick={() => setOpen(false)} />
           <aside className="absolute inset-y-0 left-0 flex w-72 flex-col border-r border-ova-100 bg-white p-4">
             <div className="mb-6 flex items-center justify-between px-2">
-              <Logo href="/dashboard" />
+              <Logo />
               <button onClick={() => setOpen(false)} aria-label="Close menu" className="p-1 text-ova-900"><PixelIcon name="close" /></button>
             </div>
             {nav}
@@ -131,7 +135,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-ova-900/10 bg-cream/90 px-4 py-3 backdrop-blur-sm lg:px-8">
           <div className="flex items-center gap-3">
             <button className="p-1 text-ova-900 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><PixelIcon name="menu" /></button>
-            <span className="lg:hidden"><Logo size="sm" href="/dashboard" /></span>
+            <span className="lg:hidden"><Logo size="sm" /></span>
           </div>
           <Link href="/notifications" className="relative p-2 text-ova-800 hover:bg-ova-100" aria-label="Notifications">
             <PixelIcon name="bell" />
