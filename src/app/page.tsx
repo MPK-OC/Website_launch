@@ -382,6 +382,14 @@ export default function Home() {
               <h2 className="mt-4 font-serif text-[1.75rem] leading-[1.08] sm:text-5xl sm:leading-[1.05]">More care, <em className="italic text-blush-500">on its way.</em></h2>
             </Reveal>
             <Reveal className="mt-8 sm:mt-12"><CareRings className="mx-auto w-full max-w-[38rem]" /></Reveal>
+            <Reveal className="mx-auto mt-8 max-w-2xl text-center sm:mt-10">
+              <p className="text-sm text-ova-900/70">Also planned: exercise and diet, built around your cycle.</p>
+              <ul className="mt-3 flex flex-wrap justify-center gap-2">
+                {["Weight management", "Diet tracking", "Yoga sessions"].map((t) => (
+                  <li key={t} className="!rounded-full border border-ova-900/15 bg-white/70 px-4 py-2 text-sm font-medium text-ova-900">{t}</li>
+                ))}
+              </ul>
+            </Reveal>
             <Reveal className="mx-auto mt-10 max-w-5xl sm:mt-14">
               <div id="waitlist" className="grid scroll-mt-24 overflow-hidden !rounded-[2rem] bg-white shadow-[0_40px_90px_-40px_rgb(60_20_80/0.45)] ring-1 ring-ova-900/5 lg:grid-cols-[0.85fr_1.15fr]">
                 <div className="grain relative overflow-hidden !rounded-none bg-[linear-gradient(165deg,#2a1640_0%,#4a2466_55%,#8a3f7a_100%)] p-7 text-white sm:p-10">
@@ -486,7 +494,7 @@ export default function Home() {
 
         {/* everything in one place, each line a link */}
         <FooterLinks groups={SITEMAP} />
-        <p aria-hidden className="font-brand mt-6 select-none whitespace-nowrap pb-[0.12em] text-center text-[clamp(3.5rem,11vw,9rem)] max-sm:text-[3.5rem] leading-none text-ova-600/90">Ova<span className="align-[-0.3em] text-[0.3em] text-blush-500">Cure.</span></p>
+        <p aria-hidden className="font-brand mt-6 select-none whitespace-nowrap pb-[0.12em] text-center text-[clamp(3.5rem,14vw,11rem)] max-sm:text-[3.75rem] leading-none text-ova-900">ova<span className="text-ova-600">cure</span><span className="text-[#f283ab]">.</span></p>
         <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 border-t border-ova-900/15 py-6 text-sm text-ova-900/70">
           <Logo size="sm" />
           <p>© 2026 Ova Cure</p>

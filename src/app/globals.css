@@ -32,7 +32,7 @@
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-brand: var(--font-brand-script), cursive;
+  --font-brand: var(--font-brand-face), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-accent), Georgia, serif;
 }
 
@@ -64,6 +64,8 @@ body {
 
 .font-brand {
   font-family: var(--font-brand);
+  font-weight: 900;
+  letter-spacing: -0.035em;
 }
 
 /* Headings everywhere use the same editorial serif as the front page */
@@ -461,6 +463,8 @@ select {
     background: white;
   }
 }
+
+
 
 
 

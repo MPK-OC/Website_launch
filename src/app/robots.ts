@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       // everything behind sign-in, plus pages that are not meant for search
-      disallow: ["/login", "/auth/", "/onboarding", "/dashboard", "/tracker", "/consult", "/appointments", "/records", "/profile", "/notifications", "/doctor", "/admin", "/learn", "/pcod", "/pregnancy", "/menopause", "/logo-options", "/sb/"],
+      disallow: ["/login", "/auth/", "/onboarding", "/dashboard", "/tracker", "/consult", "/appointments", "/records", "/profile", "/notifications", "/doctor", "/admin", "/learn", "/pcod", "/pregnancy", "/menopause", "/sb/"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   };

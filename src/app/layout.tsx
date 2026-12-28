@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Lobster_Two, Newsreader, Plus_Jakarta_Sans } from "next/font/google";
+import { Newsreader, Plus_Jakarta_Sans, Red_Hat_Display } from "next/font/google";
 import "./globals.css";
 import { UserProvider } from "@/components/UserProvider";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 const inter = Plus_Jakarta_Sans({ variable: "--font-inter", subsets: ["latin"] });
-// The Ova Cure wordmark is set in this script face, as in the original logo.
-const brand = Lobster_Two({ variable: "--font-brand-script", subsets: ["latin"], weight: ["700"], style: ["italic"] });
+// The "ovacure." wordmark is set in this bold geometric face.
+const brand = Red_Hat_Display({ variable: "--font-brand-face", subsets: ["latin"], weight: ["900"] });
 const accent = Newsreader({ variable: "--font-accent", subsets: ["latin"], weight: ["400"], style: ["normal", "italic"] });
 
 export const metadata: Metadata = {

@@ -228,9 +228,9 @@ export function OrbIntro() {
         <div className="absolute bottom-[-29vh] right-[-25%] h-[48vh] w-[90%] !rounded-[50%] bg-[linear-gradient(180deg,#f7d9e5_0%,#d9a0c2_50%,#a8689f_100%)] shadow-[0_-30px_80px_rgb(42_22_64/0.35)]" style={{ opacity: ramp(0.2, 0.6) }} />
 
         {/* wordmark */}
-        <p aria-hidden className="font-brand absolute inset-x-0 top-[15vh] z-10 whitespace-nowrap text-[30vw] sm:top-[8vh] sm:text-[clamp(5.5rem,min(20vw,44vh),21rem)] bg-[linear-gradient(180deg,#ffffff_20%,#ffd3e2_95%)] bg-clip-text text-center leading-none text-transparent drop-shadow-[0_10px_40px_rgb(42_22_64/0.45)]"
+        <p aria-hidden className="font-brand absolute inset-x-0 top-[15vh] z-10 whitespace-nowrap text-[21vw] sm:top-[10vh] sm:text-[clamp(4rem,min(17vw,40vh),18rem)] bg-[linear-gradient(180deg,#ffffff_20%,#ffd3e2_95%)] bg-clip-text text-center leading-none text-transparent drop-shadow-[0_10px_40px_rgb(42_22_64/0.45)]"
           style={{ opacity: ramp(0.18, 0.55), transform: `translateY(calc((1 - ${ramp(0.18, 0.7)}) * 8vh))` }}>
-          Ova<span className="align-[-0.3em] text-[0.3em]">Cure.</span>
+          ova<span className="text-[#a97be8]">cure</span><span className="text-[#f283ab]">.</span>
         </p>
 
         {/* pool the orb comes to rest in: water, the orb's glow on it, then the near rim drawn over the orb */}
