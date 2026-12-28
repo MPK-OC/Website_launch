@@ -56,6 +56,35 @@ function useMe() {
   return me;
 }
 
+/** [label, page when signed in, where a signed-out visitor goes instead, label when signed out] */
+export type SiteLink = [string, string, string?, string?];
+export type SiteGroup = [string, SiteLink[]];
+
+/** The footer's list of everything: a visitor is taken to the part of this page that explains it, a signed-in user to the page itself. */
+export function FooterLinks({ groups }: { groups: SiteGroup[] }) {
+  const me = useMe();
+  return (
+    <nav aria-label="Everything in Ova Cure" className="mx-auto mt-10 max-w-6xl border-t border-ova-900/15 pt-8 sm:mt-14 sm:pt-10">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-7 sm:gap-y-10 md:grid-cols-3 lg:grid-cols-5">
+        {groups.map(([title, links]) => (
+          <div key={title}>
+            <p className="font-serif text-xl sm:text-2xl"><em className="italic">{title}</em></p>
+            <ul className="mt-2 space-y-1.5 text-sm sm:mt-3 sm:space-y-2 sm:text-[15px]">
+              {links.map(([label, href, visitorHref, visitorLabel]) => (
+                <li key={label}>
+                  <Link href={me ? href : visitorHref ?? href} className="text-ova-900/70 underline-offset-4 hover:text-ova-900 hover:underline">{me ? label : visitorLabel ?? label}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      {!me && <p className="mt-8 text-sm text-ova-900/55">Each line shows you that part of Ova Cure. <Link href="/login" className="font-semibold text-ova-900/80 underline underline-offset-4">Sign in</Link> to use it with your own dates.</p>}
+    </nav>
+  );
+}
+
+
 /**
  * The orb, but alive: tap it and it wobbles, sends out a ripple and moves to the next cycle colour.
  * `base` is the colour it starts from; with `fixed` it keeps that colour when tapped.
@@ -83,12 +112,13 @@ export function LiveOrb({ className, onTap, label = "Tap the orb", base = 0, fix
   );
 }
 
-const CHAPTERS = [["intro", "Intro"], ["cycle", "Cycle"], ["try", "Try it"], ["care", "Care"]] as const;
+const CHAPTERS = [["intro", "Intro"], ["try", "Track"], ["cycle", "Beyond tracking"], ["care", "Doctors"]] as const;
 
 /** Fixed top bar: chapter links on the left, the logo in the middle, one button on the right. Light text over the dark intro. */
 export function ChapterNav() {
   const [active, setActive] = useState("intro");
   const [dark, setDark] = useState(true);
+  const [bigMark, setBigMark] = useState(false); // the intro's own "Ova Cure" wordmark is showing, so the small logo steps aside
   const me = useMe();
   useEffect(() => {
     const onScroll = () => {
@@ -97,7 +127,9 @@ export function ChapterNav() {
       for (const [id] of CHAPTERS) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top <= mid) cur = id; }
       setActive(cur);
       const intro = document.getElementById("intro");
-      setDark(!!intro && intro.getBoundingClientRect().bottom > 60);
+      const r = intro?.getBoundingClientRect();
+      setDark(!!r && r.bottom > 60);
+      setBigMark(!!r && r.bottom > 60 && -r.top / (r.height - window.innerHeight) > 0.12);
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -114,7 +146,7 @@ export function ChapterNav() {
           ))}
         </nav>
         <span className="md:hidden" />
-        <Logo tone={dark ? "light" : "brand"} />
+        <span className={cx("transition-opacity duration-500", bigMark && "pointer-events-none opacity-0")} aria-hidden={bigMark}><Logo tone={dark ? "light" : "brand"} /></span>
         <div className="flex items-center justify-end gap-4">
           {!me && <Link href="/login" className="hidden text-sm font-medium opacity-80 hover:opacity-100 sm:inline">Sign in</Link>}
           <Link href={me ? "/dashboard" : "/login"} className="group flex items-center">
@@ -158,7 +190,7 @@ export function OrbIntro() {
   // helpers: f(a,b) = value that runs 0→1 while --p goes a→b
   const ramp = (a: number, b: number) => `clamp(0, calc((var(--p) - ${a}) / ${b - a}), 1)`;
   return (
-    <section id="intro" ref={ref} className="relative h-[240vh]" style={{ "--p": 0 } as CSSProperties}>
+    <section id="intro" ref={ref} className="relative h-[170vh]" style={{ "--p": 0 } as CSSProperties}>
       <div className="grain sticky top-0 h-screen overflow-hidden !rounded-none bg-[linear-gradient(180deg,#2a1640_0%,#4a2466_38%,#8a3f7a_68%,#d9799b_100%)]">
         {/* stars, fading in as the orb lifts */}
         <div className="absolute inset-x-0 top-0 h-[55vh]" style={{ opacity: ramp(0.25, 0.7), backgroundImage: STARS }} />
@@ -242,7 +274,7 @@ export function TryIt() {
         <MonthNav ym={ym} setYm={setYm} months={3} latest={today} />
         <div className="mt-3"><MonthGrid year={ym.y} month={ym.m} state={state} onPick={setStart} /></div>
       </div>
-      <div className="min-h-[300px]">
+      <div className="lg:min-h-[300px]">
         {!stats ? (
           <p className="font-serif text-3xl leading-tight text-ova-900/50 sm:text-4xl">Tap the first day of your last period. <em className="italic">We&apos;ll do the rest.</em></p>
         ) : (
@@ -280,27 +312,28 @@ export function SpinBadge({ text, className }: { text: string; className?: strin
 }
 
 const RINGS = [
-  { r: 186, size: 30, text: "PCOS · PCOD CARE · ".repeat(3), fill: "#fbf4ef", dur: 70, tint: 1, name: "PCOS / PCOD care",
+  { r: 184, size: 30, text: "PCOS · PCOD CARE · ".repeat(3), fill: "#fbf4ef", dur: 70, tint: 1, name: "PCOS / PCOD care", short: "PCOS / PCOD",
     body: "Doctor-led 3 and 6 month plans, with an Indian diet and home workouts built around your cycle." },
-  { r: 134, size: 23, text: "PREGNANCY PLANNING · ".repeat(3), fill: "#f1e3e6", dur: 55, tint: 2, name: "Pregnancy planning",
+  { r: 128, size: 24, text: "PREGNANCY PLANNING · ".repeat(3), fill: "#f1e3e6", dur: 55, tint: 2, name: "Pregnancy planning", short: "Pregnancy",
     body: "A fertile-window mode, an ovulation test log and a preconception checklist to go through with your doctor." },
-  { r: 92, size: 16, text: "MENOPAUSE CARE · ".repeat(3), fill: "#fbf4ef", dur: 42, tint: 3, name: "Menopause care",
+  { r: 80, size: 18, text: "MENOPAUSE CARE · ".repeat(3), fill: "#fbf4ef", dur: 42, tint: 3, name: "Menopause care", short: "Menopause",
     body: "Track hot flushes, sleep and mood, and get one score you can share with your doctor." },
-  { r: 60, size: 10, text: "COMING SOON · ".repeat(4), fill: "#f1e3e6", dur: 30, tint: 4, name: "Be the first to know",
-    body: "Leave your number or email and we will tell you the day each of these opens. No spam." },
 ];
 
 /**
- * Rings of text turning around a small orb: one ring for each kind of care that is on its way.
- * Tap a ring and the orb grows to show what that ring is about; tap anywhere outside and it settles back.
+ * Rings of text turning around an orb: one ring for each kind of care that is on its way.
+ * Pick one (a ring, or its button underneath) and the orb grows to show what it is about; tap outside and it settles back.
+ * So nobody has to guess that it is clickable, the first one opens by itself when the rings scroll into view.
  */
 export function CareRings({ className }: { className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [turn, setTurn] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
   const [shown, setShown] = useState(0); // keeps the last topic on screen while the orb shrinks back
+  const touched = useRef(false);
+  const show = (i: number | null) => { touched.current = true; if (i !== null) setShown(i); setOpen(i); };
   // Once open, the outer ring is the only one left in view and carries the open topic, so tapping it changes nothing.
-  const pick = (i: number) => { if (open !== null && i === 0) return; setShown(i); setOpen(i); };
+  const pickRing = (i: number) => { if (open !== null && i === 0) return; show(i); };
   // Zoom with the scroll: small as it enters, largest when centred, small again as it leaves.
   useEffect(() => {
     const el = ref.current;
@@ -320,11 +353,24 @@ export function CareRings({ className }: { className?: string }) {
     window.addEventListener("resize", onScroll);
     return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); cancelAnimationFrame(raf); };
   }, []);
-  // Open: a tap anywhere that is not a ring or the orb (or Escape) puts the rings back.
+  // First time the rings are properly on screen, open the first topic to show how it works.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let timer = 0;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      timer = window.setTimeout(() => { if (!touched.current) { setShown(0); setOpen(0); } }, 700);
+    }, { threshold: 0.7 });
+    io.observe(el);
+    return () => { io.disconnect(); clearTimeout(timer); };
+  }, []);
+  // Open: a tap anywhere that is not a ring, the orb or a button (or Escape) puts the rings back.
   useEffect(() => {
     if (open === null) return;
-    const down = (e: PointerEvent) => { if (!(e.target as Element).closest?.("[data-ring-part]")) setOpen(null); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(null); };
+    const down = (e: PointerEvent) => { if (!(e.target as Element).closest?.("[data-ring-part]")) show(null); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") show(null); };
     document.addEventListener("pointerdown", down);
     document.addEventListener("keydown", key);
     return () => { document.removeEventListener("pointerdown", down); document.removeEventListener("keydown", key); };
@@ -332,49 +378,60 @@ export function CareRings({ className }: { className?: string }) {
   const topic = RINGS[shown];
   const isOpen = open !== null;
   return (
-    <div ref={ref} className={cx("@container relative aspect-square", className)} style={{ "--z": 1 } as CSSProperties}>
-      <div className="size-full will-change-transform" style={{ transform: "scale(var(--z))", transition: "transform 150ms linear" }}>
-        <div className="size-full" style={{ rotate: `${turn * 140}deg`, transition: "rotate 1600ms cubic-bezier(0.2, 0.8, 0.2, 1)" }}>
-          <svg viewBox="0 0 440 440" className="size-full overflow-visible">
-            {RINGS.map((g, i) => {
-              const d = `M220,220 m-${g.r},0 a${g.r},${g.r} 0 1,1 ${g.r * 2},0 a${g.r},${g.r} 0 1,1 -${g.r * 2},0`;
-              const lit = isOpen && (i === 0 || open === i);
-              const label = isOpen && i === 0 ? RINGS[shown].text : g.text; // the ring around the open orb names what is open
-              return (
-                <g key={g.r} data-ring-part role="button" tabIndex={0} aria-label={`${g.name}: show details`} aria-pressed={open === i}
-                  className={cx("outline-none [&:focus-visible>circle]:stroke-blush-400", isOpen ? "" : "cursor-pointer [&:hover_text]:fill-ova-900/80")}
-                  onClick={() => pick(i)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(i); } }}>
-                  <circle cx="220" cy="220" r={g.r + g.size * 0.95} fill={g.fill} strokeWidth="2" />
-                  <g className="spin-slow" style={{ transformOrigin: "220px 220px", animationDuration: `${g.dur}s`, animationDirection: i % 2 ? "reverse" : "normal" }}>
-                    <path id={`care-ring-${i}`} d={d} fill="none" />
-                    <text fontSize={g.size} className={cx("font-serif transition-[fill] duration-500", lit ? "fill-blush-500" : "fill-ova-900/45")} style={{ fontWeight: 400, letterSpacing: 0 }}>
-                      <textPath href={`#care-ring-${i}`} textLength={2 * Math.PI * g.r - 2} lengthAdjust="spacing">{label}</textPath>
-                    </text>
+    <div className={className}>
+      <div ref={ref} className="@container relative aspect-square" style={{ "--z": 1 } as CSSProperties}>
+        <div className="size-full will-change-transform" style={{ transform: "scale(var(--z))", transition: "transform 150ms linear" }}>
+          <div className="size-full" style={{ rotate: `${turn * 140}deg`, transition: "rotate 1600ms cubic-bezier(0.2, 0.8, 0.2, 1)" }}>
+            <svg viewBox="0 0 440 440" className="size-full overflow-visible">
+              {RINGS.map((g, i) => {
+                const d = `M220,220 m-${g.r},0 a${g.r},${g.r} 0 1,1 ${g.r * 2},0 a${g.r},${g.r} 0 1,1 -${g.r * 2},0`;
+                const lit = isOpen && (i === 0 || open === i);
+                const label = isOpen && i === 0 ? RINGS[shown].text : g.text; // the ring around the open orb names what is open
+                return (
+                  <g key={g.r} data-ring-part aria-hidden onClick={() => pickRing(i)}
+                    className={isOpen ? "" : "cursor-pointer [&:hover_text]:fill-ova-900/80"}>
+                    <circle cx="220" cy="220" r={g.r + g.size * 0.95} fill={g.fill} />
+                    <g className="spin-slow" style={{ transformOrigin: "220px 220px", animationDuration: `${g.dur}s`, animationDirection: i % 2 ? "reverse" : "normal" }}>
+                      <path id={`care-ring-${i}`} d={d} fill="none" />
+                      <text fontSize={g.size} className={cx("font-serif transition-[fill] duration-500", lit ? "fill-blush-500" : "fill-ova-900/45")} style={{ fontWeight: 400, letterSpacing: 0 }}>
+                        <textPath href={`#care-ring-${i}`} textLength={2 * Math.PI * g.r - 2} lengthAdjust="spacing">{label}</textPath>
+                      </text>
+                    </g>
                   </g>
-                </g>
-              );
-            })}
-            <circle cx="220" cy="220" r="44" fill="#fbf4ef" />
-          </svg>
-        </div>
-        {/* the orb: small at rest, grown over the inner rings when a ring is open */}
-        <div data-ring-part className="absolute transition-[inset] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)]" style={{ inset: isOpen ? "15%" : "43.5%" }}>
-          <LiveOrb className="size-full" base={isOpen ? topic.tint : 0} fixed={isOpen} onTap={() => { if (!isOpen) setTurn((v) => v + 1); }}
-            label={isOpen ? topic.name : "Tap to spin the rings"} />
-          <div aria-live="polite" className={cx("pointer-events-none absolute inset-[7%] flex flex-col items-center justify-center !rounded-full bg-[#fdf8f4]/90 px-[9%] text-center text-ova-900 shadow-[0_0_40px_rgb(255_255_255/0.6)] transition-opacity",
-            isOpen ? "opacity-100 delay-300 duration-500" : "opacity-0 duration-150")}>
-            {isOpen && (
-              <div key={shown} className="anim-rise flex flex-col items-center">
-                <span className="text-[2.4cqw] font-semibold uppercase tracking-[0.18em] text-blush-500">Coming soon</span>
-                <h3 className="mt-[1.5cqw] font-serif text-[6.6cqw] leading-[1.05]">{topic.name}</h3>
-                <p className="mt-[2cqw] text-[3.4cqw] leading-snug text-ova-900/75">{topic.body}</p>
-                <a href="#waitlist" onClick={() => setOpen(null)} className="pointer-events-auto mt-[3cqw] inline-flex items-center gap-1.5 !rounded-full bg-ova-900 px-[3.4cqw] py-[1.8cqw] text-[2.9cqw] font-semibold text-white hover:bg-ova-700">
-                  Get early access <ArrowRight className="size-[3cqw]" />
-                </a>
-              </div>
-            )}
+                );
+              })}
+              <circle cx="220" cy="220" r="56" fill="#f1e3e6" />
+            </svg>
+          </div>
+          {/* the orb: small at rest, grown over the inner rings when a topic is open */}
+          <div data-ring-part className="absolute transition-[inset] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)]" style={{ inset: isOpen ? "15%" : "39.5%" }}>
+            <LiveOrb className="size-full" base={isOpen ? topic.tint : 0} fixed={isOpen} onTap={() => { if (!isOpen) setTurn((v) => v + 1); }}
+              label={isOpen ? topic.name : "Spin the rings"} />
+            <div aria-live="polite" className={cx("pointer-events-none absolute inset-[7%] flex flex-col items-center justify-center !rounded-full bg-[#fdf8f4]/90 px-[9%] text-center text-ova-900 shadow-[0_0_40px_rgb(255_255_255/0.6)] transition-opacity",
+              isOpen ? "opacity-100 delay-300 duration-500" : "opacity-0 duration-150")}>
+              {isOpen && (
+                <div key={shown} className="anim-rise flex flex-col items-center">
+                  <span className="font-serif text-[3.4cqw] text-blush-500">0{shown + 1} <span className="text-ova-900/35">/ 0{RINGS.length}</span></span>
+                  <h3 className="mt-[1cqw] font-serif text-[6.6cqw] leading-[1.05]">{topic.name}</h3>
+                  <p className="mt-[2cqw] text-[3.4cqw] leading-snug text-ova-900/75">{topic.body}</p>
+                  <a href="#waitlist" onClick={() => show(null)} className="pointer-events-auto mt-[3cqw] inline-flex items-center gap-1.5 !rounded-full bg-ova-900 px-[3.4cqw] py-[1.8cqw] text-[2.9cqw] font-semibold text-white hover:bg-ova-700">
+                    Get early access <ArrowRight className="size-[3cqw]" />
+                  </a>
+                </div>
+              )}
+            </div>
           </div>
         </div>
+      </div>
+      {/* plain buttons for the same three topics: the obvious way in, and the keyboard way */}
+      <div data-ring-part className="relative mt-[13%] flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5">
+        {RINGS.map((g, i) => (
+          <button key={g.short} type="button" aria-pressed={open === i} onClick={() => show(open === i ? null : i)}
+            className={cx("flex cursor-pointer items-center gap-1.5 !rounded-full border px-2.5 py-2 text-xs whitespace-nowrap font-semibold sm:gap-2 transition-colors sm:px-4 sm:py-2.5 sm:text-sm",
+              open === i ? "border-ova-900 bg-ova-900 text-white" : "border-ova-900/20 bg-white/70 text-ova-900 hover:border-ova-900/50")}>
+            <span className="size-2.5 !rounded-full" style={{ background: TINTS[g.tint][1] }} />{g.short}
+          </button>
+        ))}
       </div>
     </div>
   );
