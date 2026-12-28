@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
     const target = raw ? new URL(raw).origin : undefined;
     return target ? [{ source: "/sb/:path*", destination: `${target}/:path*` }] : [];
   },
+  // One address only: www.ovacure.in always lands on ovacure.in.
+  async redirects() {
+    return [{ source: "/:path*", has: [{ type: "host", value: "www.ovacure.in" }], destination: "https://ovacure.in/:path*", permanent: true }];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
