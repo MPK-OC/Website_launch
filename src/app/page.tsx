@@ -494,7 +494,7 @@ export default function Home() {
 
         {/* everything in one place, each line a link */}
         <FooterLinks groups={SITEMAP} />
-        <p aria-hidden className="font-brand mt-6 select-none whitespace-nowrap pb-[0.12em] text-center text-[clamp(3.5rem,14vw,11rem)] max-sm:text-[3.75rem] leading-none text-ova-900">ova<span className="text-ova-600">cure</span><span className="text-[#f283ab]">.</span></p>
+        <p aria-hidden className="font-brand mt-6 select-none whitespace-nowrap pb-[0.12em] text-center text-[clamp(3.5rem,14vw,11rem)] max-sm:text-[3.75rem] leading-none text-white drop-shadow-[0_6px_24px_rgb(90_40_110/0.28)]">ova<span className="text-ova-600">cure</span><span className="text-[#f283ab]">.</span></p>
         <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 border-t border-ova-900/15 py-6 text-sm text-ova-900/70">
           <Logo size="sm" />
           <p>© 2026 Ova Cure</p>
