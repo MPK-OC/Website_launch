@@ -69,9 +69,8 @@ body {
 /* Headings everywhere use the same editorial serif as the front page */
 .font-display {
   font-family: var(--font-serif);
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  font-size-adjust: 0.46; /* the serif runs small; lift it to match the sans */
+  font-weight: 400;
+  letter-spacing: -0.02em;
 }
 /* Serif italic accent inside headings: <em className="accent"> */
 .accent {
@@ -83,7 +82,7 @@ body {
 /* Editorial display serif for the landing page */
 .font-serif {
   font-family: var(--font-serif);
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: -0.02em;
 }
 
@@ -226,23 +225,55 @@ button:has(> span > .orb) {
   }
 }
 .pre {
-  animation: pre-out 700ms ease 2100ms forwards;
+  animation: pre-out 350ms ease 850ms forwards;
 }
 .pre-arch {
   transform-origin: 50% 70%;
-  animation: pre-arch 2300ms cubic-bezier(0.7, 0, 0.2, 1) forwards;
+  animation: pre-arch 1100ms cubic-bezier(0.7, 0, 0.2, 1) forwards;
 }
 .pre-logo {
-  animation: pre-logo 2300ms ease forwards;
+  animation: pre-logo 1100ms ease forwards;
 }
 html[data-intro-seen] .pre {
   display: none;
 }
+/* Film strip of stories beside the questions (app/page.tsx): sprocket holes, and a slow upward roll on desktop */
+.film-holes-x {
+  background-image: repeating-linear-gradient(90deg, transparent 0 9px, rgb(246 239 233 / 0.85) 9px 21px);
+  border-radius: 0;
+}
+.film-holes-y {
+  background-image: repeating-linear-gradient(180deg, transparent 0 9px, rgb(246 239 233 / 0.85) 9px 21px);
+  border-radius: 0;
+}
+@keyframes film-roll {
+  to {
+    transform: translateY(-50%);
+  }
+}
+@media (min-width: 64rem) {
+  .film-track {
+    animation: film-roll 36s linear infinite;
+  }
+  .film:hover .film-track,
+  .film:focus-within .film-track {
+    animation-play-state: paused;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .film-track {
+    animation: none;
+  }
+  .film > div {
+    overflow-y: auto;
+    max-height: 100%;
+  }
+}
 /* Fade-up on first view (see components/Reveal.tsx) */
 .reveal {
   opacity: 0;
-  transform: translateY(28px);
-  transition: opacity 900ms cubic-bezier(0.2, 0.7, 0.2, 1), transform 900ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transform: translateY(16px);
+  transition: opacity 400ms cubic-bezier(0.2, 0.7, 0.2, 1), transform 400ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .reveal.in {
   opacity: 1;
@@ -430,3 +461,13 @@ select {
     background: white;
   }
 }
+
+
+
+
+
+
+
+
+
+

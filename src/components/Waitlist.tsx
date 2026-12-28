@@ -8,11 +8,11 @@ import { cx } from "@/lib/cx";
 import { Art } from "./pixel";
 import { Alert } from "./ui";
 
-// The form sets its own type so it reads like the rest of the front page: serif labels, quiet underlined fields.
-const line = "w-full !rounded-none border-0 border-b border-ova-900/25 bg-transparent px-0 py-2 text-lg text-ova-900 outline-none transition-colors placeholder:text-ova-900/30 focus:border-blush-500";
+// Soft filled fields with small labels, so the form reads as one calm block beside the pitch.
+const line = "mt-1.5 w-full !rounded-xl border border-transparent bg-[#f6efe9] px-4 py-3 text-base text-ova-900 outline-none transition-colors placeholder:text-ova-900/35 focus:border-ova-500 focus:bg-white";
 const Row = ({ label, note, children }: { label: string; note?: string; children: ReactNode }) => (
   <label className="block">
-    <span className="block font-serif text-xl leading-tight text-ova-900">{label}{note && <span className="ml-2 font-sans text-xs text-ova-900/45">{note}</span>}</span>
+    <span className="block text-[13px] font-semibold text-ova-900/80">{label}{note && <span className="ml-1.5 font-normal text-ova-900/50">({note})</span>}</span>
     {children}
   </label>
 );
@@ -68,44 +68,43 @@ export function WaitlistForm({ source, defaultInterests = [] }: { source: string
       <div className="anim-pop flex flex-col items-center gap-3 py-6 text-center">
         <Art name="heart" scale={5} className="anim-bob" />
         <p className="font-display text-xl leading-tight text-ova-900">You&apos;re on the list!</p>
-        <p className="max-w-sm text-base text-slate-600">We&apos;ll write to you as soon as it opens. Thank you for helping us build this.</p>
+        <p className="max-w-sm text-base text-slate-600">We&apos;ll write to you as soon as {INTERESTS.filter(([k]) => k !== "other" && f.interests.includes(k)).map(([, l]) => l).join(", ") || "it"} opens. Thank you for helping us build this.</p>
       </div>
     );
   }
 
   return (
-    <form onSubmit={submit} className="space-y-7" noValidate>
+    <form onSubmit={submit} className="space-y-5" noValidate>
       <div>
-        <p className="font-serif text-xl leading-tight text-ova-900">I am interested in</p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <p className="text-[13px] font-semibold text-ova-900/80">I am interested in</p>
+        <div className="mt-2 flex flex-wrap gap-2">
           {INTERESTS.map(([k, l]) => {
             const on = f.interests.includes(k);
             return (
               <button key={k} type="button" aria-pressed={on} onClick={() => toggle(k)}
-                className={cx("cursor-pointer !rounded-full border px-4 py-2 text-[15px] font-medium transition-colors",
-                  on ? "border-ova-900 bg-ova-900 text-white" : "border-ova-900/20 bg-transparent text-ova-900 hover:border-ova-900/60")}>
+                className={cx("cursor-pointer !rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+                  on ? "border-ova-900 bg-ova-900 text-white" : "border-ova-900/15 bg-[#f6efe9] text-ova-900 hover:border-ova-900/50")}>
                 {l}
               </button>
             );
           })}
         </div>
       </div>
-      <div className="grid gap-7 sm:grid-cols-2">
-        <Row label="Your name"><input className={line} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoComplete="name" maxLength={100} /></Row>
-        <Row label="Email"><input className={line} type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" maxLength={200} placeholder="you@example.com" /></Row>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Row label="Your name"><input id="wl-name" name="name" className={line} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoComplete="name" maxLength={100} /></Row>
+        <Row label="Email"><input id="wl-email" name="email" className={line} type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" maxLength={200} placeholder="you@example.com" /></Row>
       </div>
-      <Row label="Phone" note="optional"><input className={line} type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} autoComplete="tel" placeholder="98765 43210" maxLength={20} /></Row>
+      <Row label="Phone" note="optional"><input id="wl-phone" name="phone" className={line} type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} autoComplete="tel" placeholder="98765 43210" maxLength={20} /></Row>
       <Row label="Anything you would like us to know?" note="optional">
-        <textarea className={cx(line, "min-h-20 resize-y")} rows={2} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} maxLength={1000} placeholder="For example: I was diagnosed with PCOS last year and want help with diet." />
+        <textarea id="wl-message" name="message" className={cx(line, "resize-y")} rows={2} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} maxLength={1000} placeholder="For example: what you would like Ova Cure to help with." />
       </Row>
       {/* honeypot: hidden from people, bots fill it */}
       <input type="text" name="website" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
-      {error && <Alert tone="urgent">{error}</Alert>}
-      <button type="submit" disabled={busy} className="group inline-flex cursor-pointer items-center disabled:opacity-60">
-        <span className="!rounded-full bg-ova-900 px-6 py-3.5 text-[15px] font-semibold text-white">{busy ? "Sending…" : "Get early access"}</span>
-        <span className="-ml-1 grid size-12 place-items-center !rounded-full bg-blush-500 text-white transition-transform group-hover:translate-x-1"><ArrowRight className="size-4" /></span>
+      <div aria-live="polite">{error && <Alert tone="urgent">{error}</Alert>}</div>
+      <button type="submit" disabled={busy} className="group flex w-full cursor-pointer items-center justify-center gap-2 !rounded-full bg-ova-900 px-6 py-3.5 text-[15px] font-semibold text-white transition-colors hover:bg-ova-700 disabled:opacity-60">
+        {busy ? "Sending…" : "Get early access"} <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
       </button>
-      <p className="text-sm leading-relaxed text-ova-900/50">We only use this to tell you when it launches. No spam, and we never share your details.</p>
+      <p className="text-center text-xs leading-relaxed text-ova-900/55">We only use this to contact you about early access. We never share it.</p>
     </form>
   );
 }

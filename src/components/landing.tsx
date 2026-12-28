@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowDown, ArrowRight } from "lucide-react";
+import { ArrowDown, ArrowRight, Menu, X } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { addDays, fmtDate, todayISO } from "@/lib/dates";
 import { computeStats, PHASE_INFO, type CycleProfileRow, type PeriodRow, type Phase } from "@/lib/cycle";
@@ -15,11 +15,11 @@ export function Reveal({ children, className, delay = 0 }: { children: ReactNode
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { el.classList.add("in"); io.disconnect(); } }, { threshold: 0.15 });
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { el.classList.add("in"); io.disconnect(); } }, { threshold: 0.1 });
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  return <div ref={ref} className={cx("reveal", className)} style={{ transitionDelay: `${delay}ms` }}>{children}</div>;
+  return <div ref={ref} className={cx("reveal", className)} style={{ transitionDelay: `${Math.min(delay, 160)}ms` }}>{children}</div>;
 }
 
 const TINTS = [
@@ -69,17 +69,16 @@ export function FooterLinks({ groups }: { groups: SiteGroup[] }) {
         {groups.map(([title, links]) => (
           <div key={title}>
             <p className="font-serif text-xl sm:text-2xl"><em className="italic">{title}</em></p>
-            <ul className="mt-2 space-y-1.5 text-sm sm:mt-3 sm:space-y-2 sm:text-[15px]">
+            <ul className="mt-2 text-sm sm:mt-3 sm:space-y-1 sm:text-[15px]">
               {links.map(([label, href, visitorHref, visitorLabel]) => (
                 <li key={label}>
-                  <Link href={me ? href : visitorHref ?? href} className="text-ova-900/70 underline-offset-4 hover:text-ova-900 hover:underline">{me ? label : visitorLabel ?? label}</Link>
+                  <Link href={me ? href : visitorHref ?? href} className="inline-block py-1 text-ova-900/70 underline-offset-4 hover:text-ova-900 hover:underline">{me ? label : visitorLabel ?? label}</Link>
                 </li>
               ))}
             </ul>
           </div>
         ))}
       </div>
-      {!me && <p className="mt-8 text-sm text-ova-900/55">Each line shows you that part of Ova Cure. <Link href="/login" className="font-semibold text-ova-900/80 underline underline-offset-4">Sign in</Link> to use it with your own dates.</p>}
     </nav>
   );
 }
@@ -112,19 +111,29 @@ export function LiveOrb({ className, onTap, label = "Tap the orb", base = 0, fix
   );
 }
 
-const CHAPTERS = [["intro", "Intro"], ["try", "Track"], ["cycle", "Beyond tracking"], ["care", "Doctors"]] as const;
+const CHAPTERS = [["intro", "Intro"], ["try", "Track"], ["care", "Doctors"], ["early-access", "Coming soon"], ["faq", "Good to know"]] as const;
+// every section, for the phone menu and for knowing when the reader has moved past the last chapter
+const SECTIONS = [["try", "Track"], ["care", "Doctors"], ["early-access", "Coming soon"], ["privacy", "Privacy"], ["faq", "Good to know"]] as const;
 
 /** Fixed top bar: chapter links on the left, the logo in the middle, one button on the right. Light text over the dark intro. */
 export function ChapterNav() {
   const [active, setActive] = useState("intro");
   const [dark, setDark] = useState(true);
   const [bigMark, setBigMark] = useState(false); // the intro's own "Ova Cure" wordmark is showing, so the small logo steps aside
+  const [menu, setMenu] = useState(false);
   const me = useMe();
+  useEffect(() => {
+    if (!menu) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    document.addEventListener("keydown", key);
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", key); document.body.style.overflow = ""; };
+  }, [menu]);
   useEffect(() => {
     const onScroll = () => {
       const mid = window.innerHeight * 0.4;
       let cur = "intro";
-      for (const [id] of CHAPTERS) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top <= mid) cur = id; }
+      for (const [id] of [...CHAPTERS, ...SECTIONS]) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top <= mid) cur = id; }
       setActive(cur);
       const intro = document.getElementById("intro");
       const r = intro?.getBoundingClientRect();
@@ -136,17 +145,20 @@ export function ChapterNav() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   return (
-    <header className={cx("fixed inset-x-0 top-0 z-40 transition-colors duration-500", dark ? "text-white" : "bg-cream/80 text-ova-900 backdrop-blur-md")}>
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-5 py-4 sm:px-8">
-        <nav className="hidden items-center gap-6 text-sm font-medium md:flex" aria-label="Sections">
-          {CHAPTERS.map(([id, label]) => (
+    <header className={cx("fixed inset-x-0 top-0 z-40 pt-[env(safe-area-inset-top)] transition-colors duration-500", menu ? "bg-ova-900 text-white" : dark ? "text-white" : "border-b border-ova-900/10 bg-cream/95 text-ova-900 shadow-[0_8px_24px_-18px_rgb(47_26_75/0.5)] backdrop-blur-md")}>
+      <div className="mx-auto grid max-w-[90rem] grid-cols-[1fr_auto_1fr] items-center gap-4 px-5 py-3 sm:px-8">
+        <nav className="hidden items-center gap-7 whitespace-nowrap text-[15px] font-medium xl:flex" aria-label="Sections">
+          {CHAPTERS.filter(([id]) => id !== "intro").map(([id, label]) => (
             <a key={id} href={`#${id}`} className={cx("flex items-center gap-2 transition-opacity", active === id ? "opacity-100" : "opacity-60 hover:opacity-100")}>
               <span className={cx("size-2 !rounded-full transition-colors", active === id ? "bg-blush-400" : "bg-transparent")} />{label}
             </a>
           ))}
         </nav>
-        <span className="md:hidden" />
-        <span className={cx("transition-opacity duration-500", bigMark && "pointer-events-none opacity-0")} aria-hidden={bigMark}><Logo tone={dark ? "light" : "brand"} /></span>
+        <button type="button" onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-controls="site-menu" aria-label={menu ? "Close menu" : "Open menu"}
+          className="-ml-2 grid size-11 cursor-pointer place-items-center justify-self-start !rounded-full xl:hidden">
+          {menu ? <X className="size-6" /> : <Menu className="size-6" />}
+        </button>
+        <span className={cx("transition-opacity duration-500", bigMark && !menu && "pointer-events-none opacity-0")} aria-hidden={bigMark && !menu}><Logo tone={dark || menu ? "light" : "brand"} /></span>
         <div className="flex items-center justify-end gap-4">
           {!me && <Link href="/login" className="hidden text-sm font-medium opacity-80 hover:opacity-100 sm:inline">Sign in</Link>}
           <Link href={me ? "/dashboard" : "/login"} className="group flex items-center">
@@ -155,6 +167,20 @@ export function ChapterNav() {
           </Link>
         </div>
       </div>
+      {/* phone and tablet menu */}
+      <nav id="site-menu" aria-label="Menu" hidden={!menu} className="h-[calc(100dvh-4.25rem)] overflow-y-auto bg-ova-900 px-5 pb-10 pt-4 text-white sm:px-8 xl:hidden">
+        <ul>
+          {SECTIONS.map(([id, label]) => (
+            <li key={id} className="border-b border-white/15">
+              <a href={`#${id}`} onClick={() => setMenu(false)} className="flex items-center justify-between py-4 font-serif text-2xl">{label}<ArrowRight className="size-4 opacity-60" /></a>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-8 flex flex-wrap items-center gap-5">
+          <Link href={me ? "/dashboard" : "/login"} onClick={() => setMenu(false)} className="!rounded-full bg-white px-5 py-3 text-sm font-semibold text-ova-900">{me ? "My dashboard" : "Start free"}</Link>
+          {!me && <Link href="/login" onClick={() => setMenu(false)} className="py-3 text-sm font-semibold underline underline-offset-4">Sign in</Link>}
+        </div>
+      </nav>
     </header>
   );
 }
@@ -190,8 +216,8 @@ export function OrbIntro() {
   // helpers: f(a,b) = value that runs 0→1 while --p goes a→b
   const ramp = (a: number, b: number) => `clamp(0, calc((var(--p) - ${a}) / ${b - a}), 1)`;
   return (
-    <section id="intro" ref={ref} className="relative h-[170vh]" style={{ "--p": 0 } as CSSProperties}>
-      <div className="grain sticky top-0 h-screen overflow-hidden !rounded-none bg-[linear-gradient(180deg,#2a1640_0%,#4a2466_38%,#8a3f7a_68%,#d9799b_100%)]">
+    <section id="intro" ref={ref} className="relative h-[150vh] supports-[height:1svh]:h-[150svh]" style={{ "--p": 0 } as CSSProperties}>
+      <div className="grain sticky top-0 h-screen overflow-hidden supports-[height:1svh]:h-svh !rounded-none bg-[linear-gradient(180deg,#2a1640_0%,#4a2466_38%,#8a3f7a_68%,#d9799b_100%)]">
         {/* stars, fading in as the orb lifts */}
         <div className="absolute inset-x-0 top-0 h-[55vh]" style={{ opacity: ramp(0.25, 0.7), backgroundImage: STARS }} />
         {/* horizon haze */}
@@ -222,27 +248,31 @@ export function OrbIntro() {
         <div className="absolute left-1/2 top-1/2 z-20 size-[68vmin]"
           style={{ transform: `translate(-50%, -50%) translateY(calc(34vh - var(--p) * (17vh + 4vmin))) scale(calc(1.95 - var(--p) * 1.61))` }}>
           {/* With saved periods the orb holds the colour of the phase she is in today; a new visitor can tap through the colours. */}
-          <LiveOrb className="size-full" base={phase ? PHASE_TINT[phase] : 0} fixed={!!phase} label={phase ? PHASE_INFO[phase].label : "Tap the orb to change its colour"} />
+          <LiveOrb className="size-full" base={phase ? PHASE_TINT[phase] : 0} fixed={!!phase} label={phase ? PHASE_INFO[phase].label : "Change the orb colour"} />
         </div>
 
         {/* first-screen line */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-8 z-30 flex flex-col items-center gap-3 text-ova-900" style={{ opacity: `calc(1 - ${ramp(0, 0.15)})` }}>
-          <h1 className="font-serif px-6 text-center text-3xl sm:text-5xl">Your cycle, <em className="italic">understood.</em></h1>
+        <div className="pointer-events-none absolute inset-x-0 bottom-6 z-30 flex flex-col items-center gap-3 px-5 text-ova-900 sm:bottom-8" style={{ opacity: `calc(1 - ${ramp(0, 0.15)})` }}>
+          <h1 className="font-serif text-center text-[2.25rem] leading-none sm:text-5xl">Your cycle, <em className="italic">understood.</em></h1>
+          <p className="max-w-md text-center text-[15px] font-medium leading-snug sm:text-base">A period tracker and online gynaecologist, made for women in India.</p>
           {phase ? (
             <span className="mt-1 flex items-center gap-2 !rounded-full bg-white/75 px-4 py-2 text-sm font-semibold backdrop-blur">
               <span className="size-2.5 !rounded-full" style={{ background: TINTS[PHASE_TINT[phase]][2] }} />
               You are in your {PHASE_INFO[phase].label.toLowerCase()}{me?.day ? ` · day ${me.day}` : ""}
             </span>
           ) : (
-            <span className="mt-2 text-sm font-medium opacity-80">Scroll to discover · tap the orb</span>
+            <span className="pointer-events-auto mt-1 flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+              <Link href="/login" className="!rounded-full bg-ova-900 px-6 py-3 text-sm font-semibold text-white">Start free</Link>
+              <a href="#try" className="flex items-center gap-1.5 py-3 text-sm font-semibold underline underline-offset-4">Try it without signing up <ArrowDown className="size-4" /></a>
+            </span>
           )}
-          <span className="grid size-9 place-items-center !rounded-full bg-ova-900 text-white"><ArrowDown className="size-4" /></span>
+          {phase && <Link href="/dashboard" className="pointer-events-auto !rounded-full bg-ova-900 px-6 py-3 text-sm font-semibold text-white">Open my dashboard</Link>}
         </div>
 
         {/* settled caption */}
-        <div className="absolute bottom-8 left-5 z-30 max-w-xs text-white sm:left-8" style={{ opacity: ramp(0.65, 0.9) }}>
-          <p className="text-sm leading-relaxed sm:text-base">A period tracker and online gynaecologist, made for women in India.</p>
-          <Link href={me ? "/dashboard" : "/login"} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold underline underline-offset-4">{me ? "Open my dashboard" : "Start free"} <ArrowRight className="size-4" /></Link>
+        <div className="absolute bottom-6 left-5 z-30 max-w-[10.5rem] text-ova-900 sm:bottom-8 sm:left-8 sm:max-w-xs" style={{ opacity: ramp(0.65, 0.9), pointerEvents: "none" }}>
+          <p className="text-sm font-medium leading-relaxed sm:text-base">Tracking, doctors and care for every stage, in one place.</p>
+          <Link href={me ? "/dashboard" : "/login"} className="pointer-events-auto mt-2 inline-flex py-2 items-center gap-2 text-sm font-semibold underline underline-offset-4">{me ? "Open my dashboard" : "Start free"} <ArrowRight className="size-4" /></Link>
         </div>
       </div>
     </section>
@@ -260,6 +290,12 @@ export function TryIt() {
     setToday(t);
     setYm({ y: Number(t.slice(0, 4)), m: Number(t.slice(5, 7)) - 1 });
   }, []);
+  const out = useRef<HTMLDivElement>(null);
+  // On a phone the estimate lands below the calendar, so bring it into view.
+  const pick = (d: string) => {
+    setStart(d);
+    requestAnimationFrame(() => { const el = out.current; if (el && el.getBoundingClientRect().top > window.innerHeight * 0.6) el.scrollIntoView({ behavior: "smooth", block: "start" }); });
+  };
   if (!today) return <div className="h-[420px]" />;
   const min = addDays(today, -60);
   const stats = start ? computeStats([{ start_date: start, end_date: addDays(start, 4) }], { avg_cycle_length: 28, avg_period_length: 5, last_period_start: null }, today) : null;
@@ -272,25 +308,31 @@ export function TryIt() {
     <div className="grid items-start gap-8 lg:grid-cols-2">
       <div className="bg-white p-5 px-card sm:p-6">
         <MonthNav ym={ym} setYm={setYm} months={3} latest={today} />
-        <div className="mt-3"><MonthGrid year={ym.y} month={ym.m} state={state} onPick={setStart} /></div>
+        <div className="mt-3"><MonthGrid year={ym.y} month={ym.m} state={state} onPick={pick} /></div>
+        <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ova-900/60">
+          <span className="flex items-center gap-1.5"><span className="size-2.5 !rounded-full bg-blush-500" /> Period days</span>
+          <span className="flex items-center gap-1.5"><span className="size-2.5 !rounded-full border-2 border-ova-500" /> Today</span>
+        </p>
       </div>
-      <div className="lg:min-h-[300px]">
+      <div ref={out} aria-live="polite" className="scroll-mt-24 lg:min-h-[300px]">
         {!stats ? (
-          <p className="font-serif text-3xl leading-tight text-ova-900/50 sm:text-4xl">Tap the first day of your last period. <em className="italic">We&apos;ll do the rest.</em></p>
+          <p className="font-serif text-lg leading-snug text-ova-900/60 sm:text-3xl sm:leading-tight">Tap the first day of your last period. <em className="italic">We&apos;ll do the rest.</em></p>
         ) : (
           <div key={start} className="anim-rise space-y-5">
-            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-blush-500">Your estimate</p>
-            <p className="font-serif text-4xl leading-[1.05] text-ova-900 sm:text-5xl">
+            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-blush-700">Your estimate</p>
+            <p className="font-serif text-3xl leading-[1.08] text-ova-900 sm:text-4xl">
               Next period around <em className="italic text-blush-500">{stats.nextPeriod ? fmtDate(stats.nextPeriod, { day: "numeric", month: "long" }) : "—"}</em>
             </p>
             {phase && stats.cycleDay && (
               <div className="space-y-2 text-lg leading-relaxed text-slate-700">
                 <p>Today is <b className="text-ova-900">day {stats.cycleDay}</b> of your cycle: the <b style={{ color: phase.color }}>{phase.label.toLowerCase()}</b>.</p>
-                <p>{phase.mood} {phase.energy}</p>
               </div>
             )}
-            <p className="text-sm text-slate-500">This uses a 28-day average. Add your last three periods and it uses your own cycle length instead.</p>
-            <Link href="/login" className="inline-flex items-center gap-2 !rounded-full bg-ova-600 px-5 py-3 font-semibold text-white px-btn hover:bg-ova-700">Save this and start free <ArrowRight className="size-4" /></Link>
+            <p className="text-sm text-slate-600">An estimate from a 28-day average. Not medical advice or contraception.</p>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <Link href="/login" className="inline-flex items-center gap-2 !rounded-full bg-ova-600 px-5 py-3 font-semibold text-white px-btn hover:bg-ova-700">Start free and track yours <ArrowRight className="size-4" /></Link>
+              <button type="button" onClick={() => setStart(null)} className="cursor-pointer py-3 text-sm font-semibold text-ova-900/70 underline underline-offset-4 hover:text-ova-900">Pick another date</button>
+            </div>
           </div>
         )}
       </div>
@@ -313,11 +355,11 @@ export function SpinBadge({ text, className }: { text: string; className?: strin
 
 const RINGS = [
   { r: 184, size: 30, text: "PCOS · PCOD CARE · ".repeat(3), fill: "#fbf4ef", dur: 70, tint: 1, name: "PCOS / PCOD care", short: "PCOS / PCOD",
-    body: "Doctor-led 3 and 6 month plans, with an Indian diet and home workouts built around your cycle." },
+    body: "Doctor-led plans with Indian diet and home workouts." },
   { r: 128, size: 24, text: "PREGNANCY PLANNING · ".repeat(3), fill: "#f1e3e6", dur: 55, tint: 2, name: "Pregnancy planning", short: "Pregnancy",
-    body: "A fertile-window mode, an ovulation test log and a preconception checklist to go through with your doctor." },
+    body: "Fertile window, ovulation test log and a checklist." },
   { r: 80, size: 18, text: "MENOPAUSE CARE · ".repeat(3), fill: "#fbf4ef", dur: 42, tint: 3, name: "Menopause care", short: "Menopause",
-    body: "Track hot flushes, sleep and mood, and get one score you can share with your doctor." },
+    body: "Hot flushes, sleep and mood, in one score for your doctor." },
 ];
 
 /**
@@ -406,7 +448,7 @@ export function CareRings({ className }: { className?: string }) {
           {/* the orb: small at rest, grown over the inner rings when a topic is open */}
           <div data-ring-part className="absolute transition-[inset] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)]" style={{ inset: isOpen ? "15%" : "39.5%" }}>
             <LiveOrb className="size-full" base={isOpen ? topic.tint : 0} fixed={isOpen} onTap={() => { if (!isOpen) setTurn((v) => v + 1); }}
-              label={isOpen ? topic.name : "Spin the rings"} />
+              label={isOpen ? topic.name : "Turn the rings"} />
             <div aria-live="polite" className={cx("pointer-events-none absolute inset-[7%] flex flex-col items-center justify-center !rounded-full bg-[#fdf8f4]/90 px-[9%] text-center text-ova-900 shadow-[0_0_40px_rgb(255_255_255/0.6)] transition-opacity",
               isOpen ? "opacity-100 delay-300 duration-500" : "opacity-0 duration-150")}>
               {isOpen && (
